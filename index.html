@@ -104,6 +104,10 @@ main{padding-top:14px}
 .ba{display:flex;gap:8px;margin-top:6px}
 .btn{flex:1;font-size:15px;font-weight:900;border:0;border-radius:12px;padding:13px 0;cursor:pointer}
 .btn.p{background:var(--navy);color:#fff}.btn.s{background:#E6EBF3;color:var(--ink)}.btn.d{background:#FFE9EA;color:#9B1C21;flex:.6}
+.dots{height:54px;border:1px solid var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;gap:12px;font-size:28px;color:var(--navy);margin:6px 0;letter-spacing:2px}
+.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
+.kp button{font-size:24px;font-weight:800;padding:14px 0;border:1px solid var(--line);background:#F4F8FD;border-radius:12px;color:var(--ink);cursor:pointer;touch-action:manipulation;user-select:none}
+.kp button:active{background:#DCE9FA}
 .codein{width:100%;font-size:22px;text-align:center;border:1px solid var(--line);border-radius:10px;padding:10px;margin:6px 0}
 </style>
 </head>
@@ -351,11 +355,20 @@ const closeModal = () => modal.classList.add("hidden");
 modal.onclick = (e) => { if (e.target === modal) closeModal(); };
 $("#lockbtn").onclick = () => {
   if (unlocked) { unlocked = false; sessionStorage.removeItem("l14_ok"); return render(); }
-  sheet.innerHTML = `<h3>🔒 점수 입력 코드</h3><input class="codein" id="code" type="password" inputmode="numeric" placeholder="코드 입력"><div class="msg" id="cm"></div><div class="ba"><button class="btn s" id="cc">취소</button><button class="btn p" id="co">확인</button></div>`;
-  modal.classList.remove("hidden"); $("#code").focus();
-  $("#cc").onclick = closeModal;
-  const go = () => { if ($("#code").value === ENTRY_CODE) { unlocked = true; sessionStorage.setItem("l14_ok", "1"); closeModal(); render(); } else $("#cm").textContent = "코드가 맞지 않습니다."; };
-  $("#co").onclick = go; $("#code").onkeydown = e => e.key === "Enter" && go();
+  let buf = "";
+  const paint = () => { $("#dots").textContent = buf ? "●".repeat(buf.length) : "코드를 입력하세요"; $("#dots").style.fontSize = buf ? "28px" : "15px"; $("#dots").style.color = buf ? "var(--navy)" : "#9AA9BD"; };
+  const keys = [1,2,3,4,5,6,7,8,9,"⌫",0,"확인"].map(k => `<button type="button" data-k="${k}">${k}</button>`).join("");
+  sheet.innerHTML = `<h3>🔒 점수 입력 코드</h3><div class="dots" id="dots"></div><div class="msg" id="cm"></div><div class="kp">${keys}</div><div class="ba"><button class="btn s" id="cc">취소</button></div>`;
+  modal.classList.remove("hidden"); paint();
+  const stop = () => document.removeEventListener("keydown", onKey);
+  const close = () => { stop(); closeModal(); };
+  const go = () => { if (buf === ENTRY_CODE) { unlocked = true; sessionStorage.setItem("l14_ok", "1"); close(); render(); } else { buf = ""; paint(); $("#cm").textContent = "코드가 맞지 않습니다."; } };
+  const press = (k) => { if (k === "확인") return go(); if (k === "⌫") buf = buf.slice(0, -1); else if (buf.length < 12) buf += k; $("#cm").textContent = ""; paint(); };
+  const onKey = (e) => { if (/^[0-9]$/.test(e.key)) press(e.key); else if (e.key === "Backspace") press("⌫"); else if (e.key === "Enter") go(); else if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", onKey);
+  sheet.querySelectorAll(".kp button").forEach(b => b.onclick = () => press(b.dataset.k));
+  $("#cc").onclick = close;
+  modal.onclick = (e) => { if (e.target === modal) close(); };
 };
 function openEditor(id) {
   const g = GAMES.find(x => x.id === id), s = scores[id];
