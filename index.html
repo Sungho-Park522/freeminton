@@ -23,6 +23,7 @@ h1{font-size:18px;margin:0;font-weight:800;letter-spacing:-.3px}
 select,button,input{font-family:inherit}
 .sel{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:5px 6px;font-size:13px;max-width:104px}
 .sel option{color:#000}
+.sel:disabled{opacity:1;cursor:default;font-weight:800}
 .ib{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:5px 9px;font-size:14px;cursor:pointer}
 .prog{margin:10px 0 0}
 .bar{height:7px;border-radius:9px;background:rgba(255,255,255,.22);overflow:hidden}
@@ -196,7 +197,7 @@ main{padding-top:14px}
     <h1>🏸 제14회 리그전</h1>
     <div class="tools">
       <span class="pill" id="live"><i class="dot"></i><span id="livetxt">연결중</span></span>
-      <select class="sel" id="me"><option value="">내 이름</option></select>
+      <select class="sel" id="me" disabled title="이름은 출석 탭에서만 바꿀 수 있어요"><option value="">내 이름</option></select>
       <button class="ib" id="lockbtn" title="운영진 모드 (모든 경기 점수 입력·수정)">🔒</button>
     </div>
   </div>
@@ -389,7 +390,7 @@ function renderRank(list, prevMap, doneN) {
     const tag = fin ? (top ? `<span class="tag lock">🏆 수상</span>` : "") : lock ? `<span class="tag lock">TOP4 확정</span>` : elim ? `<span class="tag out">추격 불가</span>` : (!top && doneN > 0 && p.played < TOTAL_PER_PLAYER && p.max >= fourth.pts && p.max - fourth.pts <= 2 && remaining < 15 ? `<span class="tag hot">도전중</span>` : "");
     h += `<div class="rk ${top ? "top" : ""} ${p.name === me ? "me" : ""} ${elim && !lock ? "elim" : ""}">
       <div class="rn">${doneN ? p.rank : "-"}</div>
-      <div><div class="nm">${nm(p.name)}<span class="chip g${p.group}">${p.group}조</span>${tag}</div>
+      <div><div class="nm">${nm(p.name)}${tag}</div>
         <div class="sub">득점 ${p.pf} · 득실 ${p.diff > 0 ? "+" : ""}${p.diff} · 남은 ${TOTAL_PER_PLAYER - p.played}경기</div></div>
       <div class="rec">${p.w}승 ${p.l}패${doneN > 3 ? mv(p, prevMap[p.name]) : ""}<small>${p.played}/${TOTAL_PER_PLAYER}경기</small></div>
       <div class="pts"><b>${p.pts}</b><span>승점</span></div></div>`;
@@ -535,7 +536,7 @@ function myClaimName() { const e = Object.entries(claims).find(([, v]) => v && v
 function syncMe() {
   const mc = myClaimName();
   if (mc) { me = mc; localStorage.setItem("l14_me", mc); meSel.value = mc; meSel.disabled = true; }
-  else { meSel.disabled = false; }
+  else { meSel.disabled = true; if (claimsReady) { me = ""; localStorage.removeItem("l14_me"); meSel.value = ""; } }
 }
 function renderAtt() {
   const mc = myClaimName(), total = PLAYERS.length, n = Object.keys(claims).filter(k => PLAYERS.some(p => p.name === k)).length;
