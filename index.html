@@ -122,6 +122,34 @@ main{padding-top:14px}
 .ach.mine{border-color:var(--gold);box-shadow:0 0 0 3px rgba(245,183,49,.45),0 4px 14px rgba(245,183,49,.4);cursor:pointer}
 .attme{background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-bottom:10px;font-size:14px}
 .codein{width:100%;font-size:22px;text-align:center;border:1px solid var(--line);border-radius:10px;padding:10px;margin:6px 0}
+.courts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:start}
+.ccol{background:rgba(255,255,255,.55);border:1px solid var(--line);border-radius:12px;padding:6px}
+.chd{text-align:center;font-weight:900;color:#fff;background:var(--mid);border-radius:8px;padding:7px 0;margin-bottom:6px;font-size:14px}
+.gc{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 4px;margin-bottom:6px;text-align:center;overflow:hidden;max-height:220px;transition:max-height .55s ease,opacity .4s ease,transform .5s ease,margin .55s ease,padding .55s ease,border-width .55s ease}
+.gc.can{cursor:pointer}
+.gc.mine{background:#E7F8EE;border:2px solid #16A34A;box-shadow:0 0 0 3px rgba(22,163,74,.2)}
+.gc.leaving{max-height:0!important;opacity:0;transform:translateY(-34px);margin-bottom:0;padding-top:0;padding-bottom:0;border-width:0;pointer-events:none}
+.gc.enter{animation:enter .5s}
+@keyframes enter{from{opacity:0;transform:translateY(16px)}}
+.gt{display:flex;justify-content:space-between;align-items:center;font-size:11px;margin-bottom:5px;padding:0 3px}
+.gt b{color:var(--navy)}
+.gp{font-size:10px;font-weight:800;border-radius:99px;padding:1px 6px}
+.gp.p0{background:#FFE4D6;color:#C2410C;animation:blink 1.2s infinite}
+.gp.p1{background:#FFF1B8;color:#7A5600}
+.gp.p2{background:#E6EBF3;color:#6B7A90}
+.tm{font-size:13px;font-weight:700;line-height:1.5;word-break:keep-all}
+.vs{font-size:10px;color:#9AA9BD;font-weight:800;margin:2px 0}
+.hint{font-size:10px;color:#0E7C3A;font-weight:800;margin-top:5px}
+.mn{background:#16A34A;color:#fff;font-weight:900;border-radius:5px;padding:0 4px;box-shadow:0 0 0 2px rgba(22,163,74,.3)}
+.cempty{text-align:center;color:var(--muted);font-size:12px;padding:14px 0}
+.nextme{border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px;font-weight:700;background:#fff;border:1px solid var(--line)}
+.nextme.g{background:#E7F8EE;border:2px solid #16A34A;color:#0E5C2E}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1B2B44;color:#fff;padding:10px 16px;border-radius:99px;font-size:13px;font-weight:700;z-index:60;opacity:0;pointer-events:none;transition:opacity .25s;max-width:90%;text-align:center}
+.toast.show{opacity:1}
+.feed.mine{border:2px solid #16A34A;background:#F3FBF6}
+.ebtn{float:right;font-size:12px;font-weight:800;border:1px solid var(--mid);color:var(--mid);background:#fff;border-radius:8px;padding:3px 9px;cursor:pointer}
+.note{font-size:12px;color:var(--muted);margin-bottom:8px}
+.rk.me{outline:3px solid #16A34A}
 </style>
 </head>
 <body>
@@ -131,7 +159,7 @@ main{padding-top:14px}
     <div class="tools">
       <span class="pill" id="live"><i class="dot"></i><span id="livetxt">연결중</span></span>
       <select class="sel" id="me"><option value="">내 이름</option></select>
-      <button class="ib" id="lockbtn" title="점수 입력 잠금">🔒</button>
+      <button class="ib" id="lockbtn" title="운영진 모드 (모든 경기 점수 입력·수정)">🔒</button>
     </div>
   </div>
   <div class="prog">
@@ -141,7 +169,7 @@ main{padding-top:14px}
   <div class="tabs">
     <button class="tab on" data-t="rank">순위</button>
     <button class="tab" data-t="games">경기</button>
-    <button class="tab" data-t="feed">변동 기록</button>
+    <button class="tab" data-t="feed">기록</button>
     <button class="tab" data-t="att">출석</button>
   </div>
 </div></header>
@@ -263,7 +291,7 @@ const meSel = $("#me");
 PLAYERS.forEach(p => meSel.insertAdjacentHTML("beforeend", `<option>${p.name}</option>`));
 meSel.value = me;
 meSel.onchange = () => { me = meSel.value; localStorage.setItem("l14_me", me); render(); };
-document.querySelectorAll(".tab").forEach(b => b.onclick = () => { tab = b.dataset.t; document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === b)); ["rank","games","feed","att"].forEach(t => $("#t-" + t).classList.toggle("hidden", t !== tab)); window.scrollTo(0, 0); if (tab === "games") { const c = document.querySelector(".round.cur"); if (c) setTimeout(() => c.scrollIntoView(), 30); } });
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => { tab = b.dataset.t; document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === b)); ["rank","games","feed","att"].forEach(t => $("#t-" + t).classList.toggle("hidden", t !== tab)); window.scrollTo(0, 0); });
 function showError(m){ $("#banners").querySelectorAll(".err").forEach(e => e.remove()); if (m) $("#banners").insertAdjacentHTML("afterbegin", `<div class="banner err">${esc(m)}</div>`); }
 store.connect(ok => { $("#live").classList.toggle("on", ok); $("#livetxt").textContent = ok ? "LIVE" : "오프라인"; });
 listeners.push(render);
@@ -293,7 +321,7 @@ function renderRank(list, prevMap, doneN) {
     const tag = fin ? (top ? `<span class="tag lock">🏆 수상</span>` : "") : lock ? `<span class="tag lock">TOP4 확정</span>` : elim ? `<span class="tag out">추격 불가</span>` : (!top && doneN > 0 && p.played < TOTAL_PER_PLAYER && p.max >= fourth.pts && p.max - fourth.pts <= 2 && remaining < 15 ? `<span class="tag hot">도전중</span>` : "");
     h += `<div class="rk ${top ? "top" : ""} ${p.name === me ? "me" : ""} ${elim && !lock ? "elim" : ""}">
       <div class="rn">${doneN ? p.rank : "-"}</div>
-      <div><div class="nm">${p.name}<span class="chip g${p.group}">${p.group}조</span>${tag}</div>
+      <div><div class="nm">${nm(p.name)}<span class="chip g${p.group}">${p.group}조</span>${tag}</div>
         <div class="sub">득점 ${p.pf} · 득실 ${p.diff > 0 ? "+" : ""}${p.diff} · 남은 ${TOTAL_PER_PLAYER - p.played}경기</div></div>
       <div class="rec">${p.w}승 ${p.l}패${doneN > 3 ? mv(p, prevMap[p.name]) : ""}<small>${p.played}/${TOTAL_PER_PLAYER}경기</small></div>
       <div class="pts"><b>${p.pts}</b><span>승점</span></div></div>`;
@@ -303,48 +331,73 @@ function renderRank(list, prevMap, doneN) {
   return h;
 }
 
-function teamHTML(names, cls) { return `<div class="team ${cls}">${names.map(n => n === me ? `<span class="m">${n}</span>` : n).join(" · ")}</div>`; }
-function renderGames(sc) {
-  let cur = 0;
-  for (let r = 1; r <= ROUNDS; r++) { if (GAMES.filter(g => g.round === r).some(g => !valid(sc[g.id]))) { cur = r; break; } }
-  let h = `<span class="chipbtn ${onlyMine ? "on" : ""}" id="mine">${me ? "내 경기만 보기" : "내 이름을 선택하면 내 경기만 볼 수 있어요"}</span>`;
-  for (let r = 1; r <= ROUNDS; r++) {
-    const gs = GAMES.filter(g => g.round === r);
-    const done = gs.every(g => valid(sc[g.id]));
-    if (onlyMine && me && !gs.some(g => g.A.includes(me) || g.B.includes(me))) continue;
-    const st = done ? `<span class="st done">완료</span>` : r === cur ? `<span class="st now">● 진행중</span>` : `<span class="st wait">대기</span>`;
-    h += `<div class="round ${r === cur ? "cur" : ""}" id="round${r}"><div class="rh">${r}경기 ${st}</div>`;
-    gs.forEach(g => {
-      const s = sc[g.id], v = valid(s);
-      const aw = v && s.a > s.b;
-      const mine = g.A.includes(me) || g.B.includes(me);
-      const skip = onlyMine && me && !mine ? "skip" : "";
-      h += `<div class="game ${unlocked ? "edit" : ""} ${skip}" data-id="${g.id}">
-        <div class="court">코트<br>${g.court}</div>
-        ${teamHTML(g.A, v ? (aw ? "win" : "lose") : "")}
-        <div class="sc ${v ? "" : "vs"}">${v ? `${s.a} : ${s.b}` : "VS"}</div>
-        ${teamHTML(g.B, v ? (aw ? "lose" : "win") : "").replace('class="team ', 'class="team r ')}</div>`;
+const nm = (n) => n === me ? `<span class="mn">${n}</span>` : n;
+const isMine = (g) => !!me && (g.A.includes(me) || g.B.includes(me));
+const canEnter = (g) => unlocked || (isMine(g) && !valid(scores[g.id]));
+const COURTS = [4, 5, 6];
+let seen = false;
+function toast(m) { let t = $("#toast"); if (!t) { document.body.insertAdjacentHTML("beforeend", `<div class="toast" id="toast"></div>`); t = $("#toast"); } t.textContent = m; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2200); }
+function buildGames() {
+  $("#t-games").innerHTML = `<div id="nextme"></div><div class="courts">${COURTS.map(c => `<div class="ccol"><div class="chd">코트 ${c}</div><div class="clist" id="cl${c}"></div><div class="cempty hidden" id="ce${c}">✔ 모든 경기 종료</div></div>`).join("")}</div><div id="gadmin"></div>`;
+  $("#t-games").onclick = (e) => {
+    if (e.target.id === "resetbtn") return openReset();
+    const el = e.target.closest(".gc"); if (!el || el.classList.contains("leaving")) return;
+    const g = GAMES.find(x => x.id === el.dataset.id);
+    if (canEnter(g)) openEditor(g.id); else toast(me ? "내 경기만 점수를 입력할 수 있어요 (운영진은 모든 경기 가능)" : "출석 체크로 내 이름을 먼저 정해 주세요");
+  };
+  $("#t-feed").onclick = (e) => { const b = e.target.closest(".ebtn"); if (b) openEditor(b.dataset.id); };
+}
+function leave(el) { el.style.maxHeight = el.offsetHeight + "px"; void el.offsetHeight; el.classList.add("leaving"); setTimeout(() => el.remove(), 700); }
+function updateGames(sc) {
+  const pos = {};
+  COURTS.forEach(c => {
+    const list = $("#cl" + c);
+    const pend = GAMES.filter(g => g.court === c && !valid(sc[g.id]));
+    const keep = new Set(pend.map(g => g.id));
+    list.querySelectorAll(".gc:not(.leaving)").forEach(el => { if (!keep.has(el.dataset.id)) leave(el); });
+    let ref = list.firstChild;
+    pend.forEach((g, i) => {
+      pos[g.id] = i;
+      let el = list.querySelector(`.gc[data-id="${g.id}"]:not(.leaving)`);
+      const isNew = !el;
+      if (!el) { el = document.createElement("div"); el.dataset.id = g.id; }
+      const mine = isMine(g);
+      el.className = `gc ${mine ? "mine" : ""} ${canEnter(g) ? "can" : ""} ${seen && isNew ? "enter" : ""}`;
+      const lbl = i === 0 ? "진행중" : i === 1 ? "다음" : "대기";
+      el.innerHTML = `<div class="gt"><b>${g.round}경기</b><span class="gp p${Math.min(i, 2)}">${lbl}</span></div>
+        <div class="tm">${g.A.map(nm).join("·")}</div><div class="vs">VS</div><div class="tm">${g.B.map(nm).join("·")}</div>
+        ${mine ? `<div class="hint">👆 탭해서 점수 입력</div>` : ""}`;
+      while (ref && ref.classList.contains("leaving")) ref = ref.nextSibling;
+      if (ref === el) ref = ref.nextSibling; else list.insertBefore(el, ref);
     });
-    h += `</div>`;
+    $("#ce" + c).classList.toggle("hidden", pend.length > 0);
+  });
+  seen = true;
+  let nx = "";
+  if (!me) nx = `<div class="nextme">👋 <b>출석</b> 탭에서 내 이름을 고르면 내 경기가 <b style="color:#16A34A">초록색</b>으로 표시돼요.</div>`;
+  else {
+    const mineP = GAMES.filter(g => isMine(g) && !valid(sc[g.id]));
+    if (!mineP.length) nx = `<div class="nextme g">🎉 <span class="mn">${me}</span> 님의 경기가 모두 끝났어요!</div>`;
+    else { const g = mineP[0], k = pos[g.id]; nx = `<div class="nextme g"><span class="mn">${me}</span> 님 다음 경기: <b>코트 ${g.court}</b> · ${g.round}경기 · ${k === 0 ? "지금 진행 순서!" : `앞에 ${k}경기 대기`}<br><small>남은 내 경기 ${mineP.length}개 · 끝나면 카드를 눌러 점수를 입력하세요</small></div>`; }
   }
-  if (unlocked) h += `<div style="margin:20px 0 6px;text-align:center"><button class="btn d" id="resetbtn" style="flex:none;width:100%;max-width:320px">⚠ 전체 점수 초기화</button></div>`;
-  return h;
+  $("#nextme").innerHTML = nx;
+  $("#gadmin").innerHTML = unlocked ? `<div style="margin:20px 0 6px;text-align:center"><button class="btn d" id="resetbtn" style="flex:none;width:100%;max-width:320px">⚠ 전체 점수 초기화</button></div>` : "";
 }
 
 function renderFeed(sc) {
   const ids = doneIds(sc);
-  if (!ids.length) return `<div class="empty">아직 끝난 경기가 없습니다.<br>첫 경기 결과를 기다리는 중…</div>`;
+  if (!ids.length) return `<div class="empty">아직 끝난 경기가 없습니다.<br>경기가 끝나면 여기에 기록돼요.</div>`;
   const states = [rank({})];
   for (let k = 1; k <= ids.length; k++) states.push(stateAfter(sc, ids, k));
-  let h = "";
-  for (let k = ids.length; k >= 1 && h.split("feed").length < 25; k--) {
+  let h = `<div class="note">끝난 경기 ${ids.length}개 · 최신순 · ${unlocked ? "운영진 모드: 「수정」 버튼으로 점수를 고칠 수 있어요" : "점수 수정은 운영진만 가능해요"}</div>`;
+  for (let k = ids.length; k >= 1; k--) {
     const g = ids[k - 1], s = sc[g.id], prev = states[k - 1], cur = states[k];
     const pm = Object.fromEntries(prev.map(p => [p.name, p])), cm = Object.fromEntries(cur.map(p => [p.name, p]));
     const aw = s.a > s.b;
     const lines = [];
     [...g.A, ...g.B].forEach(n => {
       const p = pm[n], c = cm[n];
-      if (p.played > 0 && p.rank !== c.rank) lines.push(`${c.rank < p.rank ? '<span class="up">▲</span>' : '<span class="down">▼</span>'} <b>${n}</b> ${p.rank}위 → ${c.rank}위`);
+      if (p.played > 0 && p.rank !== c.rank) lines.push(`${c.rank < p.rank ? '<span class="up">▲</span>' : '<span class="down">▼</span>'} <b>${nm(n)}</b> ${p.rank}위 → ${c.rank}위`);
     });
     if (k >= 7) PLAYERS.forEach(pl => {
       const p = pm[pl.name], c = cm[pl.name];
@@ -354,8 +407,8 @@ function renderFeed(sc) {
     if (k >= 4 && cur[0].name !== prev[0].name && cur[0].rank === 1) lines.unshift(`👑 <b>${cur[0].name}</b> 1위 등극`);
     const uniq = [...new Set(lines)].slice(0, 6);
     const time = s.t ? new Date(s.t).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" }) : "";
-    h += `<div class="feed"><div class="fh">${g.round}경기 · 코트 ${g.court}<small>${time}</small></div>
-      <div style="margin-top:4px;font-size:14px"><b style="color:${aw ? "var(--navy)" : "#8795AA"}">${g.A.join("·")}</b> ${s.a} : ${s.b} <b style="color:${aw ? "#8795AA" : "var(--navy)"}">${g.B.join("·")}</b></div>
+    h += `<div class="feed ${isMine(g) ? "mine" : ""}"><div class="fh">${unlocked ? `<button class="ebtn" data-id="${g.id}">수정</button>` : ""}${g.round}경기 · 코트 ${g.court}<small>${time}</small></div>
+      <div style="margin-top:4px;font-size:14px"><b style="color:${aw ? "var(--navy)" : "#8795AA"}">${g.A.map(nm).join("·")}</b> ${s.a} : ${s.b} <b style="color:${aw ? "#8795AA" : "var(--navy)"}">${g.B.map(nm).join("·")}</b></div>
       ${uniq.length ? `<ul class="fl">${uniq.map(l => `<li>${l}</li>`).join("")}</ul>` : ""}</div>`;
   }
   return h;
@@ -379,15 +432,12 @@ function render() {
   if (DEMO) $("#banners").insertAdjacentHTML("afterbegin", `<div class="banner demo">데모 모드: 가짜 점수로 화면을 미리 보는 중입니다. 실제 데이터와 무관합니다.</div>`);
   if (doneN === GAMES.length) $("#banners").insertAdjacentHTML("afterbegin", `<div class="banner fin">🏆 최종 순위 확정 · TOP4: ${list.slice(0, TOP_N).map(p => `${p.rank}위 ${p.name}`).join(" / ")}</div>`);
   $("#t-rank").innerHTML = renderRank(list, prevMap, doneN);
-  $("#t-games").innerHTML = renderGames(scores);
+  updateGames(scores);
   $("#t-feed").innerHTML = renderFeed(scores);
   $("#t-att").innerHTML = renderAtt();
   document.querySelectorAll(".ach").forEach(el => el.onclick = () => onChipClick(el.dataset.n));
   const ra = $("#resetatt"); if (ra) ra.onclick = () => openAttSheet(`<h3>⚠ 출석 현황 초기화</h3><p style="margin:0 0 12px;font-size:14px;line-height:1.6">모든 사람의 출석 체크가 풀리고 다시 선택해야 합니다.</p><div class="ba"><button class="btn s" id="x1">취소</button><button class="btn d" id="x2" style="flex:1">출석 초기화</button></div>`, { x2: async () => { await store.resetClaims(); closeModal(); } });
   $("#lockbtn").textContent = unlocked ? "🔓" : "🔒";
-  const mine = $("#mine"); if (mine) mine.onclick = () => { if (!me) return meSel.focus(); onlyMine = !onlyMine; render(); };
-  document.querySelectorAll(".game.edit").forEach(el => el.onclick = () => openEditor(el.dataset.id));
-  const rb = $("#resetbtn"); if (rb) rb.onclick = openReset;
 }
 
 // ---------- attendance
@@ -401,11 +451,7 @@ function renderAtt() {
   const mc = myClaimName(), total = PLAYERS.length, n = Object.keys(claims).filter(k => PLAYERS.some(p => p.name === k)).length;
   let h = `<div class="attsum"><span>출석 ${n} / ${total}명</span><small>${n === total ? "🎉 전원 출석 완료" : "이름을 눌러 출석하세요"}</small></div>`;
   h += mc ? `<div class="attme">✅ 내 이름: <b>${mc}</b> · 잘못 선택했다면 내 이름을 눌러 해제 후 다시 고르세요.</div>` : `<div class="attme">👇 본인 이름을 누르고 <b>확인</b>을 누르면 출석됩니다.</div>`;
-  GROUPS.forEach((g, gi) => {
-    const c = g.filter(x => claims[x]).length;
-    h += `<div class="agrp"><div class="agh">${gi + 1}조<small>${c}/${g.length}</small></div><div class="achips">` +
-      g.map(x => `<div class="ach ${claims[x] ? "on" : ""} ${x === mc ? "mine" : ""}" data-n="${x}">${x}</div>`).join("") + `</div></div>`;
-  });
+  h += `<div class="agrp"><div class="achips">` + PLAYERS.map(p => p.name).sort((x, y) => x.localeCompare(y, "ko")).map(x => `<div class="ach ${claims[x] ? "on" : ""} ${x === mc ? "mine" : ""}" data-n="${x}">${x}</div>`).join("") + `</div></div>`;
   if (unlocked) h += `<div style="text-align:center;margin:14px 0"><button class="btn d" id="resetatt" style="flex:none;width:100%;max-width:320px">⚠ 출석 현황 초기화 (운영진)</button></div>`;
   return h;
 }
@@ -471,6 +517,7 @@ function openReset() {
 }
 function openEditor(id) {
   const g = GAMES.find(x => x.id === id), s = scores[id];
+  if (!(unlocked || (isMine(g) && !valid(s)))) return;
   sheet.innerHTML = `<h3>${g.round}경기 · 코트 ${g.court} 점수 입력</h3>
     <div class="er">
       <div class="ec"><div class="tn">${g.A.join(" · ")}</div><input id="ea" type="number" inputmode="numeric" min="0" max="21" value="${s ? s.a : ""}"><button id="wa">21점 (승)</button></div>
@@ -485,10 +532,11 @@ function openEditor(id) {
   $("#es").onclick = async () => {
     const a = parseInt($("#ea").value, 10), b = parseInt($("#eb").value, 10);
     if (!valid({ a, b })) return $("#em").textContent = `이긴 팀은 ${TARGET}점, 진 팀은 0~${TARGET - 1}점이어야 합니다. (듀스 없음)`;
-    try { await store.save(id, { a, b }); closeModal(); } catch (e) { $("#em").textContent = "저장 실패: " + (e.code || e.message); }
+    try { await store.save(id, { a, b }); closeModal(); toast("저장됐어요 · 기록 탭에서 확인할 수 있어요"); } catch (e) { $("#em").textContent = "저장 실패: " + (e.code || e.message); }
   };
   if (s) $("#ed").onclick = async () => { if (confirm("이 경기 점수를 삭제할까요?")) { try { await store.remove(id); closeModal(); } catch (e) { $("#em").textContent = "삭제 실패: " + (e.code || e.message); } } };
 }
+buildGames();
 render();
 </script>
 </body>
