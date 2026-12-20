@@ -153,6 +153,19 @@ main{padding-top:14px}
 .ebtn{float:right;font-size:12px;font-weight:800;border:1px solid var(--mid);color:var(--mid);background:#fff;border-radius:8px;padding:3px 9px;cursor:pointer}
 .note{font-size:12px;color:var(--muted);margin-bottom:8px}
 .rk.me{outline:3px solid #16A34A}
+.callcard{border-radius:14px;padding:14px;margin-bottom:10px;text-align:center}
+.callcard .ct{font-size:26px;font-weight:900;letter-spacing:-.5px}
+.callcard .cm{font-size:16px;font-weight:800;margin:4px 0}
+.callcard small{font-size:12px;font-weight:600;opacity:.95;line-height:1.6;display:block}
+.callcard.go{background:#16A34A;color:#fff;animation:glow 1.1s infinite;box-shadow:0 6px 20px rgba(22,163,74,.45)}
+.callcard.go .mn{background:#fff;color:#16A34A}
+@keyframes glow{50%{box-shadow:0 0 0 7px rgba(22,163,74,.28),0 6px 20px rgba(22,163,74,.45)}}
+.callcard.cwait{background:#FFF1B8;border:2px solid #F5B731;color:#7A5600}
+.ib.adm{background:#18A058;border-color:#9BF3C0;color:#fff;font-weight:900;box-shadow:0 0 0 3px rgba(74,222,128,.5)}
+.banner.adm{background:#E7F8EE;border:2px solid #18A058;color:#0E5C2E;font-weight:700}
+.prize{background:#FFF6DD;border:1px solid #F3D789;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px;line-height:1.6;color:#6B4A00}
+.prize b{color:#B07A00}
+.prize .ebtn{margin-left:8px}
 </style>
 </head>
 <body>
@@ -170,19 +183,19 @@ main{padding-top:14px}
     <div class="proginfo"><span id="progtxt"></span><span id="curtxt"></span></div>
   </div>
   <div class="tabs">
-    <button class="tab on" data-t="rank">순위</button>
-    <button class="tab" data-t="games">경기</button>
+    <button class="tab on" data-t="games">경기</button>
+    <button class="tab" data-t="rank">순위</button>
     <button class="tab" data-t="feed">기록</button>
     <button class="tab" data-t="att">출석</button>
   </div>
 </div></header>
 <main class="wrap">
   <div id="banners"></div>
-  <section id="t-rank"></section>
-  <section id="t-games" class="hidden"></section>
+  <section id="t-rank" class="hidden"></section>
+  <section id="t-games"></section>
   <section id="t-feed" class="hidden"></section>
   <section id="t-att" class="hidden"></section>
-  <div class="foot">21점 · 11점 코트체인지 · 듀스 없음 · 승 2점 / 패 1점<br>순위: 승점 → 다승 → 다득점 → 득실차 · 상위 4명 KBB79 셔틀콕 1타</div>
+  <div class="foot">21점 · 11점 코트체인지 · 듀스 없음 · 승 2점 / 패 1점<br>순위: 승점 → 다승 → 다득점 → 득실차</div>
 </main>
 <div class="modal hidden" id="modal"><div class="sheet" id="sheet"></div></div>
 
@@ -213,6 +226,8 @@ const PLAYERS = [];
 GROUPS.forEach((g, gi) => g.forEach(n => PLAYERS.push({ name: n, group: gi+1, order: PLAYERS.length })));
 
 // ---------- storage adapter
+let prize = null, claimsReady = false, routed = false;
+const PRIZE_PATH = "league14/prize", PRIZE_DEFAULT = "상위 4명에게 KBB79 셔틀콕 1타씩";
 let scores = {};            // id -> {a,b,t}
 let claims = {};            // name -> {d,t}
 const DEV = localStorage.getItem("l14_dev") || (() => { const v = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem("l14_dev", v); return v; })();
@@ -231,8 +246,10 @@ if (DEMO) {
   if (params.get("play") && idx < GAMES.length) {
     const iv = setInterval(() => { if (idx >= GAMES.length) return clearInterval(iv); scores[GAMES[idx].id] = fake(idx); idx++; notify(); }, 1800);
   }
+  claimsReady = true;
   store = {
     connect(cb){ cb(true); setTimeout(notify, 0); },
+    setPrize: async (t) => { prize = t || null; notify(); },
     save: async (id, v) => { scores[id] = { ...v, t: Date.now() }; notify(); },
     remove: async (id) => { delete scores[id]; notify(); },
     reset: async () => { scores = {}; notify(); },
@@ -247,13 +264,16 @@ if (DEMO) {
   store = {
     connect(cb){
       onValue(ref(db, ".info/connected"), s => cb(!!s.val()));
-      onValue(ref(db, CLAIM_PATH), s => { claims = s.val() || {}; notify(); }, () => {});
+      onValue(ref(db, CLAIM_PATH), s => { claims = s.val() || {}; claimsReady = true; notify(); }, () => { claimsReady = true; notify(); });
+      onValue(ref(db, PRIZE_PATH), s => { prize = s.val(); notify(); }, () => {});
+      setTimeout(() => { if (!claimsReady) { claimsReady = true; notify(); } }, 4000);
       onValue(ref(db, DB_PATH), s => { scores = s.val() || {}; showError(null); notify(); },
         err => showError("데이터를 불러오지 못했습니다 (" + (err.code || err.message) + "). Firebase 보안 규칙을 확인하세요."));
     },
     save: (id, v) => set(ref(db, `${DB_PATH}/${id}`), { a: v.a, b: v.b, t: Date.now() }),
     remove: (id) => remove(ref(db, `${DB_PATH}/${id}`)),
     reset: () => remove(ref(db, DB_PATH)),
+    setPrize: (t) => t ? set(ref(db, PRIZE_PATH), t) : remove(ref(db, PRIZE_PATH)),
     claim: async (name) => { const r = await runTransaction(ref(db, `${CLAIM_PATH}/${name}`), cur => cur ? undefined : { d: DEV, t: Date.now() }); return r.committed; },
     release: async (name, admin) => {
       if (admin) { await remove(ref(db, `${CLAIM_PATH}/${name}`)); return true; }
@@ -289,12 +309,13 @@ function stateAfter(sc, ids, k) { const part = {}; ids.slice(0, k).forEach(g => 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
 let me = localStorage.getItem("l14_me") || "";
-let onlyMine = false, unlocked = sessionStorage.getItem("l14_ok") === "1", tab = "rank";
+let onlyMine = false, unlocked = sessionStorage.getItem("l14_ok") === "1", tab = "games";
 const meSel = $("#me");
 PLAYERS.forEach(p => meSel.insertAdjacentHTML("beforeend", `<option>${p.name}</option>`));
 meSel.value = me;
 meSel.onchange = () => { me = meSel.value; localStorage.setItem("l14_me", me); render(); };
-document.querySelectorAll(".tab").forEach(b => b.onclick = () => { tab = b.dataset.t; document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === b)); ["rank","games","feed","att"].forEach(t => $("#t-" + t).classList.toggle("hidden", t !== tab)); window.scrollTo(0, 0); bandSoon(); });
+function goTab(t) { tab = t; document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x.dataset.t === t)); ["rank","games","feed","att"].forEach(k => $("#t-" + k).classList.toggle("hidden", k !== t)); window.scrollTo(0, 0); bandSoon(); }
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => goTab(b.dataset.t));
 function showError(m){ $("#banners").querySelectorAll(".err").forEach(e => e.remove()); if (m) $("#banners").insertAdjacentHTML("afterbegin", `<div class="banner err">${esc(m)}</div>`); }
 store.connect(ok => { $("#live").classList.toggle("on", ok); $("#livetxt").textContent = ok ? "LIVE" : "오프라인"; });
 listeners.push(render);
@@ -307,11 +328,20 @@ function mv(cur, prev) {
   return `<span class="mv same">-</span>`;
 }
 
+function prizeBox() { return `<div class="prize"><b>🏆 시상</b>${unlocked ? `<button class="ebtn" id="prizeedit">✏ 수정</button>` : ""}<div>${esc(prize == null ? PRIZE_DEFAULT : prize).replace(/\n/g, "<br>")}</div></div>`; }
+function openPrize() {
+  sheet.innerHTML = `<h3>🏆 시상 내용 수정</h3><textarea id="pt" rows="5" style="width:100%;font:inherit;font-size:15px;border:1px solid var(--line);border-radius:10px;padding:10px">${esc(prize == null ? PRIZE_DEFAULT : prize)}</textarea><div class="msg" id="pm"></div><div class="ba"><button class="btn s" id="pc">취소</button><button class="btn d" id="pd" style="flex:.8">기본값</button><button class="btn p" id="ps">저장</button></div>`;
+  modal.classList.remove("hidden");
+  $("#pc").onclick = closeModal;
+  const save = async (t) => { try { await store.setPrize(t); closeModal(); toast("시상 내용이 저장됐어요"); } catch (e) { $("#pm").textContent = "저장 실패: " + (e.code || e.message); } };
+  $("#pd").onclick = () => save("");
+  $("#ps").onclick = () => save($("#pt").value.trim());
+}
 function renderRank(list, prevMap, doneN) {
   const fourth = list[TOP_N - 1];
   const leader = list[0];
   const remaining = GAMES.length - doneN;
-  let h = `<div class="stats">
+  let h = prizeBox() + `<div class="stats">
     <div class="stat"><b>${doneN ? leader.pts + "점" : "-"}</b><span>${doneN ? "1위 " + leader.name : "1위 승점"}</span></div>
     <div class="stat"><b>${doneN ? fourth.pts + "점" : "-"}</b><span>TOP4 컷라인</span></div>
     <div class="stat"><b>${remaining}경기</b><span>남은 경기</span></div></div>`;
@@ -329,7 +359,7 @@ function renderRank(list, prevMap, doneN) {
       <div class="rec">${p.w}승 ${p.l}패${doneN > 3 ? mv(p, prevMap[p.name]) : ""}<small>${p.played}/${TOTAL_PER_PLAYER}경기</small></div>
       <div class="pts"><b>${p.pts}</b><span>승점</span></div></div>`;
     if (doneN > 0 && i + 1 < list.length && list[i].rank <= TOP_N && list[i + 1].rank > TOP_N)
-      h += `<div class="cut">🏆 TOP4 컷라인 · KBB79 셔틀콕</div>`;
+      h += `<div class="cut">🏆 TOP4 컷라인</div>`;
   });
   return h;
 }
@@ -348,6 +378,7 @@ function buildGames() {
     const g = GAMES.find(x => x.id === el.dataset.id);
     if (canEnter(g)) openEditor(g.id); else toast(me ? "내 경기만 점수를 입력할 수 있어요 (운영진은 모든 경기 가능)" : "출석 체크로 내 이름을 먼저 정해 주세요");
   };
+  $("#t-rank").onclick = (e) => { if (e.target.closest("#prizeedit")) openPrize(); };
   $("#t-feed").onclick = (e) => { const b = e.target.closest(".ebtn"); if (b) openEditor(b.dataset.id); };
 }
 function placeBand() {
@@ -391,7 +422,14 @@ function updateGames(sc) {
   else {
     const mineP = GAMES.filter(g => isMine(g) && !valid(sc[g.id]));
     if (!mineP.length) nx = `<div class="nextme g">🎉 <span class="mn">${me}</span> 님의 경기가 모두 끝났어요!</div>`;
-    else { const g = mineP[0], k = pos[g.id]; nx = `<div class="nextme g"><span class="mn">${me}</span> 님 다음 경기: <b>코트 ${g.court}</b> · ${g.round}경기 · ${k === 0 ? "지금 진행 순서!" : `앞에 ${k}경기 대기`}<br><small>남은 내 경기 ${mineP.length}개 · 끝나면 카드를 눌러 점수를 입력하세요</small></div>`; }
+    else {
+      const g = mineP.reduce((x, y) => pos[y.id] < pos[x.id] ? y : x), k = pos[g.id];
+      const mt = g.A.includes(me) ? g.A : g.B, ot = g.A.includes(me) ? g.B : g.A, pt = mt.filter(n => n !== me).join("·");
+      const info = `${g.round}경기 · 파트너 ${pt} · 상대 ${ot.join("·")}`;
+      if (k === 0) nx = `<div class="callcard go"><div class="ct">🚪 입장</div><div class="cm"><span class="mn">${me}</span> 님, 코트 ${g.court}번으로 입장하세요!</div><small>${info}<br>경기가 끝나면 카드를 눌러 점수를 입력하세요</small></div>`;
+      else if (k === 1) nx = `<div class="callcard cwait"><div class="ct">⏳ 대기</div><div class="cm"><span class="mn">${me}</span> 님, 다음 경기예요!</div><small>코트 ${g.court}번 · ${info}<br>코트 근처에서 준비해 주세요</small></div>`;
+      else nx = `<div class="nextme g"><span class="mn">${me}</span> 님 다음 경기: <b>코트 ${g.court}</b> · ${g.round}경기 · 앞에 ${k}경기 대기<br><small>남은 내 경기 ${mineP.length}개 · 끝나면 카드를 눌러 점수를 입력하세요</small></div>`;
+    }
   }
   $("#nextme").innerHTML = nx;
   $("#gadmin").innerHTML = unlocked ? `<div style="margin:20px 0 6px;text-align:center"><button class="btn d" id="resetbtn" style="flex:none;width:100%;max-width:320px">⚠ 전체 점수 초기화</button></div>` : "";
@@ -438,10 +476,12 @@ function render() {
   let cur = 0;
   for (let r = 1; r <= ROUNDS; r++) if (GAMES.filter(g => g.round === r).some(g => !valid(scores[g.id]))) { cur = r; break; }
   $("#curtxt").textContent = cur ? `현재 ${cur}경기` : "전 경기 종료";
-  $("#banners").querySelectorAll(".fin,.demo,.att").forEach(e => e.remove());
+  $("#banners").querySelectorAll(".fin,.demo,.att,.adm").forEach(e => e.remove());
   syncMe();
+  if (!routed && claimsReady) { routed = true; if (!myClaimName()) goTab("att"); }
   const myName = myClaimName(), nClaimed = Object.keys(claims).length;
   if (!myName && sessionStorage.getItem("l14_skipatt") !== "1") { $("#banners").insertAdjacentHTML("afterbegin", `<div class="banner att"><span>👋 출석 체크를 해 주세요 (${nClaimed}/${PLAYERS.length}명)</span><span><button id="goatt">출석하러 가기</button> <button id="skipatt" style="background:#8AA">보기만</button></span></div>`); $("#goatt").onclick = () => document.querySelector('.tab[data-t="att"]').click(); $("#skipatt").onclick = () => { sessionStorage.setItem("l14_skipatt", "1"); render(); }; }
+  if (unlocked) $("#banners").insertAdjacentHTML("afterbegin", `<div class="banner adm">🔓 운영진 모드 ON — 모든 경기 점수 입력·수정, 시상 수정이 가능해요. (오른쪽 위 🔓 ON을 누르면 다시 잠겨요)</div>`);
   if (DEMO) $("#banners").insertAdjacentHTML("afterbegin", `<div class="banner demo">데모 모드: 가짜 점수로 화면을 미리 보는 중입니다. 실제 데이터와 무관합니다.</div>`);
   if (doneN === GAMES.length) $("#banners").insertAdjacentHTML("afterbegin", `<div class="banner fin">🏆 최종 순위 확정 · TOP4: ${list.slice(0, TOP_N).map(p => `${p.rank}위 ${p.name}`).join(" / ")}</div>`);
   $("#t-rank").innerHTML = renderRank(list, prevMap, doneN);
@@ -450,7 +490,7 @@ function render() {
   $("#t-att").innerHTML = renderAtt();
   document.querySelectorAll(".ach").forEach(el => el.onclick = () => onChipClick(el.dataset.n));
   const ra = $("#resetatt"); if (ra) ra.onclick = () => openAttSheet(`<h3>⚠ 출석 현황 초기화</h3><p style="margin:0 0 12px;font-size:14px;line-height:1.6">모든 사람의 출석 체크가 풀리고 다시 선택해야 합니다.</p><div class="ba"><button class="btn s" id="x1">취소</button><button class="btn d" id="x2" style="flex:1">출석 초기화</button></div>`, { x2: async () => { await store.resetClaims(); closeModal(); } });
-  $("#lockbtn").textContent = unlocked ? "🔓" : "🔒";
+  $("#lockbtn").textContent = unlocked ? "🔓 ON" : "🔒"; $("#lockbtn").classList.toggle("adm", unlocked);
 }
 
 // ---------- attendance
