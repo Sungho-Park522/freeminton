@@ -29,7 +29,7 @@ select,button,input{font-family:inherit}
 .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7dd3fc,#4ade80);transition:width .6s}
 .proginfo{display:flex;justify-content:space-between;font-size:12px;opacity:.92;margin-top:4px}
 .tabs{display:flex;margin-top:8px}
-.tab{flex:1;text-align:center;padding:10px 0;font-size:14px;font-weight:800;color:rgba(255,255,255,.7);border:0;background:none;cursor:pointer;border-bottom:3px solid transparent}
+.tab{position:relative;flex:1;text-align:center;padding:17px 0 10px;font-size:14px;font-weight:800;color:rgba(255,255,255,.7);border:0;background:none;cursor:pointer;border-bottom:3px solid transparent}
 .tab.on{color:#fff;border-bottom-color:#fff}
 main{padding-top:14px}
 .hidden{display:none!important}
@@ -166,6 +166,10 @@ main{padding-top:14px}
 .prize{background:#FFF6DD;border:1px solid #F3D789;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px;line-height:1.6;color:#6B4A00}
 .prize b{color:#B07A00}
 .prize .ebtn{margin-left:8px}
+.tbadge{position:absolute;top:3px;left:50%;transform:translateX(-50%);font-size:10px;font-weight:900;line-height:1.5;padding:0 8px;border-radius:99px;white-space:nowrap}
+.tbadge:empty{display:none}
+.tbadge.go{background:#16A34A;color:#fff;box-shadow:0 0 0 2px rgba(74,222,128,.6);animation:blink 1s infinite}
+.tbadge.cwait{background:#FFD84D;color:#6B4A00}
 .callstrip{margin-top:8px;border-radius:8px;padding:5px 10px;font-size:13px;font-weight:800;text-align:center}
 .callstrip:empty{display:none}
 .callstrip.go{background:#16A34A;color:#fff;animation:blink 1.2s infinite}
@@ -187,10 +191,9 @@ main{padding-top:14px}
     <div class="bar"><i id="barfill"></i></div>
     <div class="proginfo"><span id="progtxt"></span><span id="curtxt"></span></div>
   </div>
-  <div id="callstrip" class="callstrip"></div>
   <div class="tabs">
     <button class="tab" data-t="rank">순위</button>
-    <button class="tab on" data-t="games">경기</button>
+    <button class="tab on" data-t="games">경기<span id="tabbadge" class="tbadge"></span></button>
     <button class="tab" data-t="feed">기록</button>
     <button class="tab" data-t="att">출석</button>
   </div>
@@ -431,12 +434,12 @@ function updateGames(sc) {
     else {
       const g = mineP.reduce((x, y) => pos[y.id] < pos[x.id] ? y : x), k = pos[g.id];
       nx = `<div class="nextme g"><span class="mn">${me}</span> 님 다음 경기: <b>코트 ${g.court}</b> · ${g.round}경기 · ${k === 0 ? "지금 진행 순서!" : `앞에 ${k}경기 대기`}<br><small>남은 내 경기 ${mineP.length}개 · 내 경기 카드를 눌러 점수를 입력하세요</small></div>`;
-      if (k === 0) strip = `<div class="callstrip go">🚪 입장 · 코트 ${g.court}번으로 입장하세요!</div>`;
-      else if (k === 1) strip = `<div class="callstrip cwait">⏳ 대기 · 코트 ${g.court}번 다음 경기예요</div>`;
+      if (k === 0) strip = `<div class="callstrip go">🚪 입장</div>`;
+      else if (k === 1) strip = `<div class="callstrip cwait">⏳ 대기</div>`;
     }
   }
   $("#nextme").innerHTML = nx;
-  { const cs = $("#callstrip"); const m = strip.match(/class="callstrip ([a-z]+)">(.*)<\/div>/); cs.className = "callstrip" + (m ? " " + m[1] : ""); cs.textContent = m ? m[2] : ""; }
+  { const cs = $("#tabbadge"); const m = strip.match(/class="callstrip ([a-z]+)">(.*)<\/div>/); cs.className = "tbadge" + (m ? " " + m[1] : ""); cs.textContent = m ? m[2] : ""; }
   $("#gadmin").innerHTML = unlocked ? `<div style="margin:20px 0 6px;text-align:center"><button class="btn d" id="resetbtn" style="flex:none;width:100%;max-width:320px">⚠ 전체 점수 초기화</button></div>` : "";
 }
 
