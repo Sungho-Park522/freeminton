@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>🏸 제14회 리그전 LIVE</title>
+<meta property="og:title" content="🏸 제14회 리그전 LIVE">
+<meta property="og:description" content="실시간 점수 · 순위 · 순위 변동">
+<style>
+:root{--navy:#1F4E9C;--mid:#3B82D6;--pale:#EAF3FD;--ink:#1B2B44;--muted:#5C6F88;--line:#D5E4F5;--gold:#F5B731;--goldbg:#FFF6DD;--green:#18A058;--red:#E5484D;--white:#fff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;background:var(--pale);color:var(--ink);padding-bottom:40px}
+.wrap{max-width:720px;margin:0 auto;padding:0 14px}
+header{position:sticky;top:0;z-index:20;background:var(--navy);color:#fff;padding:10px 0 0;box-shadow:0 2px 10px rgba(31,78,156,.25)}
+.top{display:flex;align-items:center;gap:8px;justify-content:space-between}
+h1{font-size:18px;margin:0;font-weight:800;letter-spacing:-.3px}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:800;padding:3px 8px;border-radius:99px;background:rgba(255,255,255,.16)}
+.dot{width:8px;height:8px;border-radius:50%;background:#ff6b6b}
+.pill.on .dot{background:#4ade80;animation:pulse 1.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(74,222,128,.7)}100%{box-shadow:0 0 0 8px rgba(74,222,128,0)}}
+.tools{display:flex;gap:6px;align-items:center}
+select,button,input{font-family:inherit}
+.sel{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:5px 6px;font-size:13px;max-width:104px}
+.sel option{color:#000}
+.ib{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:5px 9px;font-size:14px;cursor:pointer}
+.prog{margin:10px 0 0}
+.bar{height:7px;border-radius:9px;background:rgba(255,255,255,.22);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7dd3fc,#4ade80);transition:width .6s}
+.proginfo{display:flex;justify-content:space-between;font-size:12px;opacity:.92;margin-top:4px}
+.tabs{display:flex;margin-top:8px}
+.tab{flex:1;text-align:center;padding:10px 0;font-size:14px;font-weight:800;color:rgba(255,255,255,.7);border:0;background:none;cursor:pointer;border-bottom:3px solid transparent}
+.tab.on{color:#fff;border-bottom-color:#fff}
+main{padding-top:14px}
+.hidden{display:none!important}
+.banner{padding:10px 12px;border-radius:10px;font-size:13px;margin-bottom:10px}
+.banner.err{background:#FFE9EA;color:#9B1C21;border:1px solid #F5B5B8}
+.banner.fin{background:var(--goldbg);border:1px solid var(--gold);color:#7A5600;font-weight:700}
+.banner.demo{background:#E8F0FF;color:var(--navy);border:1px solid #BCD0F5}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 6px;text-align:center}
+.stat b{display:block;font-size:18px;color:var(--navy)}
+.stat span{font-size:11px;color:var(--muted)}
+.cut{display:flex;align-items:center;gap:8px;margin:10px 0;font-size:12px;font-weight:800;color:#8A6200}
+.cut:before,.cut:after{content:"";flex:1;border-top:2px dashed var(--gold)}
+.rk{display:grid;grid-template-columns:34px 1fr auto 52px;gap:8px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 10px;margin-bottom:6px;position:relative;transition:transform .4s}
+.rk.top{background:var(--goldbg);border-color:#F3D789}
+.rk.me{outline:2px solid var(--mid)}
+.rk.elim{opacity:.55}
+.rn{font-size:20px;font-weight:900;text-align:center;color:var(--navy)}
+.rk.top .rn{color:#B07A00}
+.nm{font-size:16px;font-weight:800;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.chip{font-size:10px;font-weight:800;color:#fff;border-radius:6px;padding:2px 5px}
+.g1{background:#1F4E9C}.g2{background:#3B82D6}.g3{background:#13A0B5}.g4{background:#7A68D0}
+.sub{font-size:12px;color:var(--muted);margin-top:2px}
+.rec{text-align:right;font-size:13px;font-weight:700;white-space:nowrap}
+.rec small{display:block;font-weight:500;color:var(--muted);font-size:11px}
+.pts{text-align:center}
+.pts b{display:block;font-size:22px;line-height:1;color:var(--navy)}
+.pts span{font-size:10px;color:var(--muted)}
+.mv{font-size:11px;font-weight:800;margin-left:2px}
+.up{color:var(--green)}.down{color:var(--red)}.same{color:#9AA9BD}
+.tag{font-size:10px;font-weight:800;padding:2px 6px;border-radius:6px}
+.tag.lock{background:#DFF5E8;color:#117A43}
+.tag.out{background:#EEE;color:#777}
+.tag.hot{background:#FFE4D6;color:#C2410C}
+.round{margin-bottom:14px}
+.rh{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:14px;font-weight:900;color:var(--navy)}
+.st{font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px}
+.st.done{background:#DFF5E8;color:#117A43}
+.st.now{background:#FFE4D6;color:#C2410C;animation:blink 1.2s infinite}
+.st.wait{background:#E6EBF3;color:#6B7A90}
+@keyframes blink{50%{opacity:.55}}
+.round{scroll-margin-top:178px}
+.round.cur .game{border-color:#F4A27A}
+.game{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:6px;display:grid;grid-template-columns:44px 1fr 74px 1fr;gap:6px;align-items:center}
+.game.edit{cursor:pointer}
+.court{font-size:11px;font-weight:900;color:#fff;background:var(--mid);border-radius:8px;text-align:center;padding:6px 0;line-height:1.2}
+.team{font-size:14px;font-weight:700;line-height:1.35}
+.team.r{text-align:right}
+.team.win{color:var(--navy);font-weight:900}
+.team.lose{color:#8795AA}
+.team .m{background:#FFF1B8;border-radius:4px;padding:0 2px}
+.sc{text-align:center;font-size:20px;font-weight:900;letter-spacing:-.5px}
+.sc.vs{font-size:13px;color:#9AA9BD}
+.game.skip{display:none}
+.chipbtn{display:inline-block;margin:0 0 10px;font-size:13px;font-weight:800;color:var(--navy);background:#fff;border:1px solid var(--line);border-radius:99px;padding:6px 12px;cursor:pointer}
+.chipbtn.on{background:var(--navy);color:#fff}
+.feed{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.fh{font-size:13px;font-weight:800}
+.fh small{font-weight:600;color:var(--muted);margin-left:4px}
+.fl{margin:6px 0 0;padding:0;list-style:none;font-size:13px;line-height:1.7}
+.empty{text-align:center;color:var(--muted);padding:30px 0;font-size:14px}
+.foot{font-size:11px;color:var(--muted);text-align:center;margin-top:14px;line-height:1.6}
+.modal{position:fixed;inset:0;background:rgba(15,30,60,.5);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:#fff;width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.sheet h3{margin:0 0 12px;font-size:16px;color:var(--navy)}
+.er{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ec{border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.ec .tn{font-size:14px;font-weight:800;min-height:38px}
+.ec input{width:100%;font-size:30px;font-weight:900;text-align:center;border:1px solid var(--line);border-radius:10px;padding:6px 0;margin:6px 0;color:var(--navy)}
+.ec button{font-size:12px;font-weight:800;border:1px solid var(--mid);color:var(--mid);background:#fff;border-radius:8px;padding:5px 8px;cursor:pointer}
+.msg{min-height:20px;font-size:13px;color:var(--red);margin:8px 0;font-weight:700}
+.ba{display:flex;gap:8px;margin-top:6px}
+.btn{flex:1;font-size:15px;font-weight:900;border:0;border-radius:12px;padding:13px 0;cursor:pointer}
+.btn.p{background:var(--navy);color:#fff}.btn.s{background:#E6EBF3;color:var(--ink)}.btn.d{background:#FFE9EA;color:#9B1C21;flex:.6}
+.codein{width:100%;font-size:22px;text-align:center;border:1px solid var(--line);border-radius:10px;padding:10px;margin:6px 0}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top">
+    <h1>🏸 제14회 리그전</h1>
+    <div class="tools">
+      <span class="pill" id="live"><i class="dot"></i><span id="livetxt">연결중</span></span>
+      <select class="sel" id="me"><option value="">내 이름</option></select>
+      <button class="ib" id="lockbtn" title="점수 입력 잠금">🔒</button>
+    </div>
+  </div>
+  <div class="prog">
+    <div class="bar"><i id="barfill"></i></div>
+    <div class="proginfo"><span id="progtxt"></span><span id="curtxt"></span></div>
+  </div>
+  <div class="tabs">
+    <button class="tab on" data-t="rank">순위</button>
+    <button class="tab" data-t="games">경기</button>
+    <button class="tab" data-t="feed">변동 기록</button>
+  </div>
+</div></header>
+<main class="wrap">
+  <div id="banners"></div>
+  <section id="t-rank"></section>
+  <section id="t-games" class="hidden"></section>
+  <section id="t-feed" class="hidden"></section>
+  <div class="foot">21점 · 11점 코트체인지 · 듀스 없음 · 승 2점 / 패 1점<br>순위: 승점 → 다승 → 다득점 → 득실차 · 상위 4명 KBB79 셔틀콕 1타</div>
+</main>
+<div class="modal hidden" id="modal"><div class="sheet" id="sheet"></div></div>
+
+<script type="module">
+const SCHED = [[["찬호·성호", "봉곤·동혁"], ["재경·승현", "병규·동화"], ["희진·주희", "소희·은선"]], [["원기·동일", "찬호·동혁"], ["동화·재운", "학재·욱모"], ["창환·유라", "지오·용석"]], [["봉곤·병규", "동일·재경"], ["승현·용석", "창환·지오"], ["희진·은경", "은선·주희"]], [["원기·성호", "찬호·동혁"], ["학재·재운", "승현·욱모"], ["유라·주희", "소희·은경"]], [["원기·봉곤", "찬호·동일"], ["재경·학재", "병규·동화"], ["창환·희진", "지오·용석"]], [["성호·승현", "재경·병규"], ["욱모·유라", "재운·지오"], ["소희·주희", "은선·은경"]], [["원기·동일", "봉곤·동혁"], ["동화·창환", "학재·재운"], ["용석·소희", "유라·희진"]], [["원기·성호", "찬호·봉곤"], ["병규·욱모", "학재·승현"], ["희진·은선", "은경·주희"]], [["동일·동화", "성호·재경"], ["욱모·용석", "재운·창환"], ["지오·은선", "유라·소희"]], [["원기·동혁", "찬호·봉곤"], ["병규·승현", "동화·학재"], ["희진·주희", "소희·은경"]], [["동혁·재경", "동일·성호"], ["욱모·지오", "재운·창환"], ["용석·은경", "유라·은선"]]];
+const GROUPS = [["원기", "찬호", "봉곤", "동혁", "동일", "성호"], ["재경", "병규", "동화", "학재", "승현", "욱모", "재운"], ["창환", "지오", "용석", "유라"], ["희진", "소희", "은선", "은경", "주희"]];
+const ENTRY_CODE = "1214";
+const FB = {
+    "apiKey": "AIzaSyDOO3yMqRlzMgnoacdaT5kuNcJKQYC-8zQ",
+    "authDomain": "badminton-live-rank.firebaseapp.com",
+    "databaseURL": "https://badminton-live-rank-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "projectId": "badminton-live-rank",
+    "storageBucket": "badminton-live-rank.firebasestorage.app",
+    "messagingSenderId": "803402263930",
+    "appId": "1:803402263930:web:ebe85b833a86d6acd33ac3",
+    "measurementId": "G-SE2PTKXVDJ"
+};
+const DB_PATH = "league14/games";
+const TOTAL_PER_PLAYER = 6, WIN_PTS = 2, LOSE_PTS = 1, TARGET = 21, TOP_N = 4;
+const params = new URLSearchParams(location.search);
+const DEMO = params.has("demo");
+
+// ---------- static data
+const GAMES = [];
+SCHED.forEach((row, r) => row.forEach((g, c) => GAMES.push({ id: `r${r+1}c${c+4}`, round: r+1, court: c+4, A: g[0].split("·"), B: g[1].split("·") })));
+const ROUNDS = SCHED.length;
+const PLAYERS = [];
+GROUPS.forEach((g, gi) => g.forEach(n => PLAYERS.push({ name: n, group: gi+1, order: PLAYERS.length })));
+
+// ---------- storage adapter
+let scores = {};            // id -> {a,b,t}
+const listeners = [];
+const notify = () => listeners.forEach(f => f());
+let store;
+if (DEMO) {
+  const rnd = (a,b) => a + Math.floor(Math.random()*(b-a+1));
+  const fake = (i) => { const aw = Math.random()<.5, l = rnd(6,19); return aw ? {a:TARGET,b:l,t:Date.now()+i} : {a:l,b:TARGET,t:Date.now()+i}; };
+  const pre = Math.min(+params.get("n") || 0, GAMES.length);
+  for (let i = 0; i < pre; i++) scores[GAMES[i].id] = fake(i);
+  let idx = pre;
+  if (params.get("play") && idx < GAMES.length) {
+    const iv = setInterval(() => { if (idx >= GAMES.length) return clearInterval(iv); scores[GAMES[idx].id] = fake(idx); idx++; notify(); }, 1800);
+  }
+  store = {
+    connect(cb){ cb(true); setTimeout(notify, 0); },
+    save: async (id, v) => { scores[id] = { ...v, t: Date.now() }; notify(); },
+    remove: async (id) => { delete scores[id]; notify(); }
+  };
+} else {
+  const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js");
+  const { getDatabase, ref, set, onValue, remove } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js");
+  const db = getDatabase(initializeApp(FB, "league14"));
+  store = {
+    connect(cb){
+      onValue(ref(db, ".info/connected"), s => cb(!!s.val()));
+      onValue(ref(db, DB_PATH), s => { scores = s.val() || {}; showError(null); notify(); },
+        err => showError("데이터를 불러오지 못했습니다 (" + (err.code || err.message) + "). Firebase 보안 규칙을 확인하세요."));
+    },
+    save: (id, v) => set(ref(db, `${DB_PATH}/${id}`), { a: v.a, b: v.b, t: Date.now() }),
+    remove: (id) => remove(ref(db, `${DB_PATH}/${id}`))
+  };
+}
+
+// ---------- calculation
+const valid = (s) => s && Number.isInteger(s.a) && Number.isInteger(s.b) && s.a >= 0 && s.b >= 0 && ((s.a === TARGET && s.b < TARGET) || (s.b === TARGET && s.a < TARGET));
+function rank(sc) {
+  const st = {};
+  PLAYERS.forEach(p => st[p.name] = { ...p, played:0, w:0, l:0, pts:0, pf:0, pa:0 });
+  GAMES.forEach(g => {
+    const s = sc[g.id]; if (!valid(s)) return;
+    const aw = s.a > s.b;
+    g.A.forEach(n => { const x = st[n]; x.played++; x.pf += s.a; x.pa += s.b; aw ? (x.w++, x.pts += WIN_PTS) : (x.l++, x.pts += LOSE_PTS); });
+    g.B.forEach(n => { const x = st[n]; x.played++; x.pf += s.b; x.pa += s.a; aw ? (x.l++, x.pts += LOSE_PTS) : (x.w++, x.pts += WIN_PTS); });
+  });
+  const list = Object.values(st);
+  list.forEach(x => { x.diff = x.pf - x.pa; x.max = x.pts + WIN_PTS * (TOTAL_PER_PLAYER - x.played); });
+  const key = x => [x.pts, x.w, x.pf, x.diff];
+  list.sort((p, q) => { const a = key(p), b = key(q); for (let i = 0; i < 4; i++) if (a[i] !== b[i]) return b[i] - a[i]; return p.order - q.order; });
+  list.forEach((x, i) => { x.rank = (i > 0 && key(list[i-1]).every((v, k) => v === key(x)[k])) ? list[i-1].rank : i + 1; });
+  return list;
+}
+const doneIds = (sc) => GAMES.filter(g => valid(sc[g.id])).sort((a, b) => (sc[a.id].t || 0) - (sc[b.id].t || 0) || GAMES.indexOf(a) - GAMES.indexOf(b));
+function stateAfter(sc, ids, k) { const part = {}; ids.slice(0, k).forEach(g => part[g.id] = sc[g.id]); return rank(part); }
+
+// ---------- view helpers
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+let me = localStorage.getItem("l14_me") || "";
+let onlyMine = false, unlocked = sessionStorage.getItem("l14_ok") === "1", tab = "rank";
+const meSel = $("#me");
+PLAYERS.forEach(p => meSel.insertAdjacentHTML("beforeend", `<option>${p.name}</option>`));
+meSel.value = me;
+meSel.onchange = () => { me = meSel.value; localStorage.setItem("l14_me", me); render(); };
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => { tab = b.dataset.t; document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === b)); ["rank","games","feed"].forEach(t => $("#t-" + t).classList.toggle("hidden", t !== tab)); window.scrollTo(0, 0); if (tab === "games") { const c = document.querySelector(".round.cur"); if (c) setTimeout(() => c.scrollIntoView(), 30); } });
+function showError(m){ $("#banners").querySelectorAll(".err").forEach(e => e.remove()); if (m) $("#banners").insertAdjacentHTML("afterbegin", `<div class="banner err">${esc(m)}</div>`); }
+store.connect(ok => { $("#live").classList.toggle("on", ok); $("#livetxt").textContent = ok ? "LIVE" : "오프라인"; });
+listeners.push(render);
+
+function mv(cur, prev) {
+  if (!prev || prev.played === 0) return "";
+  const d = prev.rank - cur.rank;
+  if (d > 0) return `<span class="mv up">▲${d}</span>`;
+  if (d < 0) return `<span class="mv down">▼${-d}</span>`;
+  return `<span class="mv same">-</span>`;
+}
+
+function renderRank(list, prevMap, doneN) {
+  const fourth = list[TOP_N - 1];
+  const leader = list[0];
+  const remaining = GAMES.length - doneN;
+  let h = `<div class="stats">
+    <div class="stat"><b>${doneN ? leader.pts + "점" : "-"}</b><span>${doneN ? "1위 " + leader.name : "1위 승점"}</span></div>
+    <div class="stat"><b>${doneN ? fourth.pts + "점" : "-"}</b><span>TOP4 컷라인</span></div>
+    <div class="stat"><b>${remaining}경기</b><span>남은 경기</span></div></div>`;
+  list.forEach((p, i) => {
+    const top = doneN > 0 && p.rank <= TOP_N;
+    const elim = doneN > 0 && doneN < GAMES.length && p.max < fourth.pts;
+    const others = list.filter(o => o !== p);
+    const lock = doneN > 0 && p.played > 0 && doneN < GAMES.length && others.filter(o => o.max >= p.pts).length <= TOP_N - 1;
+    const fin = doneN === GAMES.length;
+    const tag = fin ? (top ? `<span class="tag lock">🏆 수상</span>` : "") : lock ? `<span class="tag lock">TOP4 확정</span>` : elim ? `<span class="tag out">추격 불가</span>` : (!top && doneN > 0 && p.played < TOTAL_PER_PLAYER && p.max >= fourth.pts && p.max - fourth.pts <= 2 && remaining < 15 ? `<span class="tag hot">도전중</span>` : "");
+    h += `<div class="rk ${top ? "top" : ""} ${p.name === me ? "me" : ""} ${elim && !lock ? "elim" : ""}">
+      <div class="rn">${doneN ? p.rank : "-"}</div>
+      <div><div class="nm">${p.name}<span class="chip g${p.group}">${p.group}조</span>${tag}</div>
+        <div class="sub">득점 ${p.pf} · 득실 ${p.diff > 0 ? "+" : ""}${p.diff} · 남은 ${TOTAL_PER_PLAYER - p.played}경기</div></div>
+      <div class="rec">${p.w}승 ${p.l}패${doneN > 3 ? mv(p, prevMap[p.name]) : ""}<small>${p.played}/${TOTAL_PER_PLAYER}경기</small></div>
+      <div class="pts"><b>${p.pts}</b><span>승점</span></div></div>`;
+    if (doneN > 0 && i + 1 < list.length && list[i].rank <= TOP_N && list[i + 1].rank > TOP_N)
+      h += `<div class="cut">🏆 TOP4 컷라인 · KBB79 셔틀콕</div>`;
+  });
+  return h;
+}
+
+function teamHTML(names, cls) { return `<div class="team ${cls}">${names.map(n => n === me ? `<span class="m">${n}</span>` : n).join(" · ")}</div>`; }
+function renderGames(sc) {
+  let cur = 0;
+  for (let r = 1; r <= ROUNDS; r++) { if (GAMES.filter(g => g.round === r).some(g => !valid(sc[g.id]))) { cur = r; break; } }
+  let h = `<span class="chipbtn ${onlyMine ? "on" : ""}" id="mine">${me ? "내 경기만 보기" : "내 이름을 선택하면 내 경기만 볼 수 있어요"}</span>`;
+  for (let r = 1; r <= ROUNDS; r++) {
+    const gs = GAMES.filter(g => g.round === r);
+    const done = gs.every(g => valid(sc[g.id]));
+    if (onlyMine && me && !gs.some(g => g.A.includes(me) || g.B.includes(me))) continue;
+    const st = done ? `<span class="st done">완료</span>` : r === cur ? `<span class="st now">● 진행중</span>` : `<span class="st wait">대기</span>`;
+    h += `<div class="round ${r === cur ? "cur" : ""}" id="round${r}"><div class="rh">${r}경기 ${st}</div>`;
+    gs.forEach(g => {
+      const s = sc[g.id], v = valid(s);
+      const aw = v && s.a > s.b;
+      const mine = g.A.includes(me) || g.B.includes(me);
+      const skip = onlyMine && me && !mine ? "skip" : "";
+      h += `<div class="game ${unlocked ? "edit" : ""} ${skip}" data-id="${g.id}">
+        <div class="court">코트<br>${g.court}</div>
+        ${teamHTML(g.A, v ? (aw ? "win" : "lose") : "")}
+        <div class="sc ${v ? "" : "vs"}">${v ? `${s.a} : ${s.b}` : "VS"}</div>
+        ${teamHTML(g.B, v ? (aw ? "lose" : "win") : "").replace('class="team ', 'class="team r ')}</div>`;
+    });
+    h += `</div>`;
+  }
+  return h;
+}
+
+function renderFeed(sc) {
+  const ids = doneIds(sc);
+  if (!ids.length) return `<div class="empty">아직 끝난 경기가 없습니다.<br>첫 경기 결과를 기다리는 중…</div>`;
+  const states = [rank({})];
+  for (let k = 1; k <= ids.length; k++) states.push(stateAfter(sc, ids, k));
+  let h = "";
+  for (let k = ids.length; k >= 1 && h.split("feed").length < 25; k--) {
+    const g = ids[k - 1], s = sc[g.id], prev = states[k - 1], cur = states[k];
+    const pm = Object.fromEntries(prev.map(p => [p.name, p])), cm = Object.fromEntries(cur.map(p => [p.name, p]));
+    const aw = s.a > s.b;
+    const lines = [];
+    [...g.A, ...g.B].forEach(n => {
+      const p = pm[n], c = cm[n];
+      if (p.played > 0 && p.rank !== c.rank) lines.push(`${c.rank < p.rank ? '<span class="up">▲</span>' : '<span class="down">▼</span>'} <b>${n}</b> ${p.rank}위 → ${c.rank}위`);
+    });
+    if (k >= 7) PLAYERS.forEach(pl => {
+      const p = pm[pl.name], c = cm[pl.name];
+      if (p.rank > TOP_N && c.rank <= TOP_N) lines.unshift(`🔥 <b>${pl.name}</b> TOP4 진입!`);
+      if (p.rank <= TOP_N && c.rank > TOP_N) lines.unshift(`⚠️ <b>${pl.name}</b> TOP4 밀려남`);
+    });
+    if (k >= 4 && cur[0].name !== prev[0].name && cur[0].rank === 1) lines.unshift(`👑 <b>${cur[0].name}</b> 1위 등극`);
+    const uniq = [...new Set(lines)].slice(0, 6);
+    const time = s.t ? new Date(s.t).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" }) : "";
+    h += `<div class="feed"><div class="fh">${g.round}경기 · 코트 ${g.court}<small>${time}</small></div>
+      <div style="margin-top:4px;font-size:14px"><b style="color:${aw ? "var(--navy)" : "#8795AA"}">${g.A.join("·")}</b> ${s.a} : ${s.b} <b style="color:${aw ? "#8795AA" : "var(--navy)"}">${g.B.join("·")}</b></div>
+      ${uniq.length ? `<ul class="fl">${uniq.map(l => `<li>${l}</li>`).join("")}</ul>` : ""}</div>`;
+  }
+  return h;
+}
+
+let first = true;
+function render() {
+  const ids = doneIds(scores), doneN = ids.length;
+  const list = rank(scores);
+  const prevMap = {};
+  if (doneN > 3) stateAfter(scores, ids, doneN - 3).forEach(p => prevMap[p.name] = p);
+  $("#barfill").style.width = (doneN / GAMES.length * 100) + "%";
+  $("#progtxt").textContent = `${doneN} / ${GAMES.length}경기 완료`;
+  let cur = 0;
+  for (let r = 1; r <= ROUNDS; r++) if (GAMES.filter(g => g.round === r).some(g => !valid(scores[g.id]))) { cur = r; break; }
+  $("#curtxt").textContent = cur ? `현재 ${cur}경기` : "전 경기 종료";
+  $("#banners").querySelectorAll(".fin,.demo").forEach(e => e.remove());
+  if (DEMO) $("#banners").insertAdjacentHTML("afterbegin", `<div class="banner demo">데모 모드: 가짜 점수로 화면을 미리 보는 중입니다. 실제 데이터와 무관합니다.</div>`);
+  if (doneN === GAMES.length) $("#banners").insertAdjacentHTML("afterbegin", `<div class="banner fin">🏆 최종 순위 확정 · TOP4: ${list.slice(0, TOP_N).map(p => `${p.rank}위 ${p.name}`).join(" / ")}</div>`);
+  $("#t-rank").innerHTML = renderRank(list, prevMap, doneN);
+  $("#t-games").innerHTML = renderGames(scores);
+  $("#t-feed").innerHTML = renderFeed(scores);
+  $("#lockbtn").textContent = unlocked ? "🔓" : "🔒";
+  const mine = $("#mine"); if (mine) mine.onclick = () => { if (!me) return meSel.focus(); onlyMine = !onlyMine; render(); };
+  document.querySelectorAll(".game.edit").forEach(el => el.onclick = () => openEditor(el.dataset.id));
+}
+
+// ---------- editing
+const modal = $("#modal"), sheet = $("#sheet");
+const closeModal = () => modal.classList.add("hidden");
+modal.onclick = (e) => { if (e.target === modal) closeModal(); };
+$("#lockbtn").onclick = () => {
+  if (unlocked) { unlocked = false; sessionStorage.removeItem("l14_ok"); return render(); }
+  sheet.innerHTML = `<h3>🔒 점수 입력 코드</h3><input class="codein" id="code" type="password" inputmode="numeric" placeholder="코드 입력"><div class="msg" id="cm"></div><div class="ba"><button class="btn s" id="cc">취소</button><button class="btn p" id="co">확인</button></div>`;
+  modal.classList.remove("hidden"); $("#code").focus();
+  $("#cc").onclick = closeModal;
+  const go = () => { if ($("#code").value === ENTRY_CODE) { unlocked = true; sessionStorage.setItem("l14_ok", "1"); closeModal(); render(); } else $("#cm").textContent = "코드가 맞지 않습니다."; };
+  $("#co").onclick = go; $("#code").onkeydown = e => e.key === "Enter" && go();
+};
+function openEditor(id) {
+  const g = GAMES.find(x => x.id === id), s = scores[id];
+  sheet.innerHTML = `<h3>${g.round}경기 · 코트 ${g.court} 점수 입력</h3>
+    <div class="er">
+      <div class="ec"><div class="tn">${g.A.join(" · ")}</div><input id="ea" type="number" inputmode="numeric" min="0" max="21" value="${s ? s.a : ""}"><button id="wa">21점 (승)</button></div>
+      <div class="ec"><div class="tn">${g.B.join(" · ")}</div><input id="eb" type="number" inputmode="numeric" min="0" max="21" value="${s ? s.b : ""}"><button id="wb">21점 (승)</button></div>
+    </div>
+    <div class="msg" id="em"></div>
+    <div class="ba">${s ? `<button class="btn d" id="ed">삭제</button>` : ""}<button class="btn s" id="ec">취소</button><button class="btn p" id="es">저장</button></div>`;
+  modal.classList.remove("hidden");
+  $("#wa").onclick = () => { $("#ea").value = TARGET; $("#eb").focus(); };
+  $("#wb").onclick = () => { $("#eb").value = TARGET; $("#ea").focus(); };
+  $("#ec").onclick = closeModal;
+  $("#es").onclick = async () => {
+    const a = parseInt($("#ea").value, 10), b = parseInt($("#eb").value, 10);
+    if (!valid({ a, b })) return $("#em").textContent = `이긴 팀은 ${TARGET}점, 진 팀은 0~${TARGET - 1}점이어야 합니다. (듀스 없음)`;
+    try { await store.save(id, { a, b }); closeModal(); } catch (e) { $("#em").textContent = "저장 실패: " + (e.code || e.message); }
+  };
+  if (s) $("#ed").onclick = async () => { if (confirm("이 경기 점수를 삭제할까요?")) { try { await store.remove(id); closeModal(); } catch (e) { $("#em").textContent = "삭제 실패: " + (e.code || e.message); } } };
+}
+render();
+</script>
+</body>
+</html>
