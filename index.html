@@ -127,7 +127,7 @@ main{padding-top:14px}
 .chd{text-align:center;font-weight:900;color:#fff;background:var(--mid);border-radius:8px;padding:7px 0;margin-bottom:6px;font-size:14px}
 .gc{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 4px;margin-bottom:6px;text-align:center;overflow:hidden;max-height:220px;transition:max-height .55s ease,opacity .4s ease,transform .5s ease,margin .55s ease,padding .55s ease,border-width .55s ease}
 .gc.can{cursor:pointer}
-.gc.mine{background:#E7F8EE;border:2px solid #16A34A;box-shadow:0 0 0 3px rgba(22,163,74,.2)}
+.gc.mine{background:#E7F8EE;border-color:#16A34A;box-shadow:0 0 0 3px rgba(22,163,74,.2)}
 .courts{position:relative}
 #liveband{position:absolute;left:-4px;right:-4px;border:3px solid #E5484D;border-radius:14px;background:rgba(229,72,77,.07);box-shadow:0 0 0 3px rgba(229,72,77,.18),0 4px 16px rgba(229,72,77,.25);pointer-events:none;z-index:3;transition:top .45s ease,height .45s ease,opacity .3s}
 #liveband.off{opacity:0}
@@ -166,6 +166,11 @@ main{padding-top:14px}
 .prize{background:#FFF6DD;border:1px solid #F3D789;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px;line-height:1.6;color:#6B4A00}
 .prize b{color:#B07A00}
 .prize .ebtn{margin-left:8px}
+.callstrip{margin-top:8px;border-radius:8px;padding:5px 10px;font-size:13px;font-weight:800;text-align:center}
+.callstrip:empty{display:none}
+.callstrip.go{background:#16A34A;color:#fff;animation:blink 1.2s infinite}
+.callstrip.cwait{background:#FFF1B8;color:#7A5600}
+.gc{border-width:2px}
 </style>
 </head>
 <body>
@@ -182,9 +187,10 @@ main{padding-top:14px}
     <div class="bar"><i id="barfill"></i></div>
     <div class="proginfo"><span id="progtxt"></span><span id="curtxt"></span></div>
   </div>
+  <div id="callstrip" class="callstrip"></div>
   <div class="tabs">
-    <button class="tab on" data-t="games">경기</button>
     <button class="tab" data-t="rank">순위</button>
+    <button class="tab on" data-t="games">경기</button>
     <button class="tab" data-t="feed">기록</button>
     <button class="tab" data-t="att">출석</button>
   </div>
@@ -410,28 +416,27 @@ function updateGames(sc) {
       const lbl = i === 0 ? "진행중" : i === 1 ? "다음" : "대기";
       el.innerHTML = `<div class="gt"><b>${g.round}경기</b><span class="gp p${Math.min(i, 2)}">${lbl}</span></div>
         <div class="tm">${g.A.map(nm).join("·")}</div><div class="vs">VS</div><div class="tm">${g.B.map(nm).join("·")}</div>
-        ${mine ? `<div class="hint">👆 탭해서 점수 입력</div>` : ""}`;
+`;
       while (ref && ref.classList.contains("leaving")) ref = ref.nextSibling;
       if (ref === el) ref = ref.nextSibling; else list.insertBefore(el, ref);
     });
     $("#ce" + c).classList.toggle("hidden", pend.length > 0);
   });
   seen = true; bandSoon();
-  let nx = "";
+  let nx = "", strip = "";
   if (!me) nx = `<div class="nextme">👋 <b>출석</b> 탭에서 내 이름을 고르면 내 경기가 <b style="color:#16A34A">초록색</b>으로 표시돼요.</div>`;
   else {
     const mineP = GAMES.filter(g => isMine(g) && !valid(sc[g.id]));
     if (!mineP.length) nx = `<div class="nextme g">🎉 <span class="mn">${me}</span> 님의 경기가 모두 끝났어요!</div>`;
     else {
       const g = mineP.reduce((x, y) => pos[y.id] < pos[x.id] ? y : x), k = pos[g.id];
-      const mt = g.A.includes(me) ? g.A : g.B, ot = g.A.includes(me) ? g.B : g.A, pt = mt.filter(n => n !== me).join("·");
-      const info = `${g.round}경기 · 파트너 ${pt} · 상대 ${ot.join("·")}`;
-      if (k === 0) nx = `<div class="callcard go"><div class="ct">🚪 입장</div><div class="cm"><span class="mn">${me}</span> 님, 코트 ${g.court}번으로 입장하세요!</div><small>${info}<br>경기가 끝나면 카드를 눌러 점수를 입력하세요</small></div>`;
-      else if (k === 1) nx = `<div class="callcard cwait"><div class="ct">⏳ 대기</div><div class="cm"><span class="mn">${me}</span> 님, 다음 경기예요!</div><small>코트 ${g.court}번 · ${info}<br>코트 근처에서 준비해 주세요</small></div>`;
-      else nx = `<div class="nextme g"><span class="mn">${me}</span> 님 다음 경기: <b>코트 ${g.court}</b> · ${g.round}경기 · 앞에 ${k}경기 대기<br><small>남은 내 경기 ${mineP.length}개 · 끝나면 카드를 눌러 점수를 입력하세요</small></div>`;
+      nx = `<div class="nextme g"><span class="mn">${me}</span> 님 다음 경기: <b>코트 ${g.court}</b> · ${g.round}경기 · ${k === 0 ? "지금 진행 순서!" : `앞에 ${k}경기 대기`}<br><small>남은 내 경기 ${mineP.length}개 · 내 경기 카드를 눌러 점수를 입력하세요</small></div>`;
+      if (k === 0) strip = `<div class="callstrip go">🚪 입장 · 코트 ${g.court}번으로 입장하세요!</div>`;
+      else if (k === 1) strip = `<div class="callstrip cwait">⏳ 대기 · 코트 ${g.court}번 다음 경기예요</div>`;
     }
   }
   $("#nextme").innerHTML = nx;
+  { const cs = $("#callstrip"); const m = strip.match(/class="callstrip ([a-z]+)">(.*)<\/div>/); cs.className = "callstrip" + (m ? " " + m[1] : ""); cs.textContent = m ? m[2] : ""; }
   $("#gadmin").innerHTML = unlocked ? `<div style="margin:20px 0 6px;text-align:center"><button class="btn d" id="resetbtn" style="flex:none;width:100%;max-width:320px">⚠ 전체 점수 초기화</button></div>` : "";
 }
 
