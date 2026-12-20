@@ -248,8 +248,8 @@ const PLAYERS = [];
 GROUPS.forEach((g, gi) => g.forEach(n => PLAYERS.push({ name: n, group: gi+1, order: PLAYERS.length })));
 
 // ---------- storage adapter
-let blindMode = null, prize = null, claimsReady = false, routed = false;
-const BLIND_PATH = "league14/blind", BLIND_AT = 9, PRIZE_PATH = "league14/prize", PRIZE_DEFAULT = "상위 4명에게 KBB79 셔틀콕 1타씩";
+let hadClaim = false, selfRel = false, blindMode = null, prize = null, claimsReady = false, routed = false;
+const BLIND_PATH = "league14/blind", PRIZE_PATH = "league14/prize", PRIZE_DEFAULT = "상위 4명에게 KBB79 셔틀콕 1타씩";
 let scores = {};            // id -> {a,b,t}
 let claims = {};            // name -> {d,t}
 const DEV = localStorage.getItem("l14_dev") || (() => { const v = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem("l14_dev", v); return v; })();
@@ -353,16 +353,15 @@ function mv(cur, prev) {
   return `<span class="mv same">-</span>`;
 }
 
-const blindActive = (doneN) => { const rem = GAMES.length - doneN; return blindMode === "on" || (blindMode !== "off" && rem > 0 && rem <= BLIND_AT); };
+const blindActive = () => blindMode === "on";
 function blindCtl(act) {
   if (!unlocked) return "";
-  const b = (m, t) => `<button data-blind="${m}" class="${(blindMode || "auto") === m ? "on" : ""}">${t}</button>`;
-  return `<div class="blindctl"><b>👁 블라인드 설정</b> <span class="${act ? "bon" : ""}">${act ? "지금 회원 화면: 가림 (종료 임박)" : "지금 회원 화면: 공개"}</span><div class="seg">${b("auto", "자동")}${b("on", "강제 가림")}${b("off", "강제 공개")}</div><small>자동: 남은 경기가 ${BLIND_AT}개 이하일 때 순위·기록을 가립니다. 운영진 모드에서는 항상 보입니다.</small></div>`;
+  const b = (m, t) => `<button data-blind="${m}" class="${(m === "on") === act ? "on" : ""}">${t}</button>`;
+  return `<div class="blindctl"><b>👁 블라인드</b> <span class="${act ? "bon" : ""}">${act ? "지금 회원 화면: 가려짐 (종료 임박)" : "지금 회원 화면: 공개 중"}</span><div class="seg">${b("on", "🙈 가리기")}${b("off", "👁 공개하기")}</div><small>운영진 모드에서는 가려져 있어도 순위·기록이 항상 보입니다.</small></div>`;
 }
 function blindView(doneN) {
-  const rem = GAMES.length - doneN;
   const rows = Array.from({ length: 8 }, (_, i) => `<div class="skr"><i></i><b></b><u></u></div>`).join("");
-  return `<div class="blindwrap"><div class="skel">${rows}</div><div class="blindmsg"><div class="bt">⏳ 종료 임박</div><div class="bs">${rem > 0 ? `남은 경기 ${rem}경기<br>순위와 기록은 지금 비공개예요.<br>마지막 경기가 끝나면 공개됩니다!` : "최종 결과는 운영진이 곧 공개합니다!"}</div></div></div>`;
+  return `<div class="blindwrap"><div class="skel">${rows}</div><div class="blindmsg"><div class="bt">⏳ 종료 임박</div><div class="bs">순위와 기록은 지금 비공개예요.<br>운영진이 공개하면 확인할 수 있어요!</div></div></div>`;
 }
 function prizeBox() { return `<div class="prize"><b>🏆 시상</b>${unlocked ? `<button class="ebtn" id="prizeedit">✏ 수정</button>` : ""}<div>${esc(prize == null ? PRIZE_DEFAULT : prize).replace(/\n/g, "<br>")}</div></div>`; }
 function openPrize() {
@@ -414,7 +413,7 @@ function buildGames() {
     const g = GAMES.find(x => x.id === el.dataset.id);
     if (canEnter(g)) openEditor(g.id); else toast(me ? "내 경기만 점수를 입력할 수 있어요 (운영진은 모든 경기 가능)" : "출석 체크로 내 이름을 먼저 정해 주세요");
   };
-  const blindClick = (e) => { const b = e.target.closest("[data-blind]"); if (b) { const m = b.dataset.blind; Promise.resolve(store.setBlind(m === "auto" ? null : m)).catch(err => toast("저장 실패: " + (err.code || err.message))); return true; } };
+  const blindClick = (e) => { const b = e.target.closest("[data-blind]"); if (b) { const m = b.dataset.blind; Promise.resolve(store.setBlind(m === "on" ? "on" : null)).catch(err => toast("저장 실패: " + (err.code || err.message))); return true; } };
   $("#t-rank").onclick = (e) => { if (blindClick(e)) return; if (e.target.closest("#prizeedit")) openPrize(); };
   $("#t-feed").onclick = (e) => { if (blindClick(e)) return; const b = e.target.closest(".ebtn"); if (b) openEditor(b.dataset.id); };
 }
@@ -514,6 +513,7 @@ function render() {
   $("#curtxt").textContent = cur ? `현재 ${cur}경기` : "전 경기 종료";
   $("#banners").querySelectorAll(".fin,.demo,.att,.adm").forEach(e => e.remove());
   syncMe();
+  if (claimsReady) { const has = !!myClaimName(); if (hadClaim && !has) { if (selfRel) selfRel = false; else { localStorage.removeItem("l14_me"); sessionStorage.removeItem("l14_skipatt"); location.reload(); return; } } hadClaim = has; }
   if (!routed && claimsReady) { routed = true; if (!myClaimName()) goTab("att"); }
   const myName = myClaimName(), nClaimed = Object.keys(claims).length;
   if (!myName && sessionStorage.getItem("l14_skipatt") !== "1") { $("#banners").insertAdjacentHTML("afterbegin", `<div class="banner att"><span>👋 출석 체크를 해 주세요 (${nClaimed}/${PLAYERS.length}명)</span><span><button id="goatt">출석하러 가기</button> <button id="skipatt" style="background:#8AA">보기만</button></span></div>`); $("#goatt").onclick = () => document.querySelector('.tab[data-t="att"]').click(); $("#skipatt").onclick = () => { sessionStorage.setItem("l14_skipatt", "1"); render(); }; }
@@ -540,6 +540,7 @@ function syncMe() {
 function renderAtt() {
   const mc = myClaimName(), total = PLAYERS.length, n = Object.keys(claims).filter(k => PLAYERS.some(p => p.name === k)).length;
   let h = `<div class="attsum"><span>출석 ${n} / ${total}명</span><small>${n === total ? "🎉 전원 출석 완료" : "이름을 눌러 출석하세요"}</small></div>`;
+  if (unlocked) h += `<div class="attme" style="border:2px solid #18A058">🔓 운영진: 출석된 이름을 누르면 그 회원을 <b>로그아웃</b>시킬 수 있어요.</div>`;
   h += mc ? `<div class="attme">✅ 내 이름: <b>${mc}</b> · 잘못 선택했다면 내 이름을 눌러 해제 후 다시 고르세요.</div>` : `<div class="attme">👇 본인 이름을 누르고 <b>확인</b>을 누르면 출석됩니다.</div>`;
   h += `<div class="agrp"><div class="achips">` + PLAYERS.map(p => p.name).sort((x, y) => x.localeCompare(y, "ko")).map(x => `<div class="ach ${claims[x] ? "on" : ""} ${x === mc ? "mine" : ""}" data-n="${x}">${x}</div>`).join("") + `</div></div>`;
   if (unlocked) h += `<div style="text-align:center;margin:14px 0"><button class="btn d" id="resetatt" style="flex:none;width:100%;max-width:320px">⚠ 출석 현황 초기화 (운영진)</button></div>`;
@@ -559,15 +560,15 @@ function onChipClick(name) {
   }
   if (!taken && mc) {
     return openAttSheet(`<h3>이미 출석했어요</h3><p style="margin:0 0 12px;font-size:15px;line-height:1.6">현재 <b>${mc}</b> 님으로 출석되어 있습니다.<br>다른 이름을 고르려면 먼저 해제하세요.</p><div class="msg" id="xm"></div><div class="ba"><button class="btn s" id="x1">닫기</button><button class="btn d" id="x2" style="flex:1">${mc} 해제하기</button></div>`,
-      { x2: async () => { await store.release(mc, false); closeModal(); } });
+      { x2: async () => { selfRel = true; await store.release(mc, false); closeModal(); } });
   }
   if (name === mc) {
     return openAttSheet(`<h3>출석 해제</h3><p style="margin:0 0 12px;font-size:15px;line-height:1.6"><b>${name}</b> 출석을 해제하고 이름을 다시 고를까요?</p><div class="msg" id="xm"></div><div class="ba"><button class="btn s" id="x1">취소</button><button class="btn d" id="x2" style="flex:1">해제하고 다시 고르기</button></div>`,
-      { x2: async () => { await store.release(name, false); closeModal(); } });
+      { x2: async () => { selfRel = true; await store.release(name, false); closeModal(); } });
   }
   if (unlocked) {
-    return openAttSheet(`<h3>운영진 해제</h3><p style="margin:0 0 12px;font-size:15px;line-height:1.6">다른 사람이 선택한 <b>${name}</b> 출석을 해제할까요?</p><div class="msg" id="xm"></div><div class="ba"><button class="btn s" id="x1">취소</button><button class="btn d" id="x2" style="flex:1">해제</button></div>`,
-      { x2: async () => { await store.release(name, true); closeModal(); } });
+    return openAttSheet(`<h3>회원 로그아웃</h3><p style="margin:0 0 12px;font-size:15px;line-height:1.6"><b>${name}</b> 님을 로그아웃할까요?<br>해당 회원 화면이 새로고침되고 <b>출석 탭</b>에서 다시 출석체크하게 됩니다.</p><div class="msg" id="xm"></div><div class="ba"><button class="btn s" id="x1">취소</button><button class="btn d" id="x2" style="flex:1">로그아웃</button></div>`,
+      { x2: async () => { await store.release(name, true); closeModal(); toast(name + " 님을 로그아웃했어요"); } });
   }
   openAttSheet(`<h3>이미 선택된 이름입니다</h3><p style="margin:0 0 12px;font-size:15px;line-height:1.6"><b>${name}</b> 님 이름은 이미 다른 기기에서 출석 처리되었습니다.<br>본인 이름이라면 누군가 잘못 누른 것이니 운영진에게 말해 주세요.</p><div class="ba"><button class="btn s" id="x1">닫기</button></div>`, {});
 }
