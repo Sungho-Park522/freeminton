@@ -108,6 +108,19 @@ main{padding-top:14px}
 .kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
 .kp button{font-size:24px;font-weight:800;padding:14px 0;border:1px solid var(--line);background:#F4F8FD;border-radius:12px;color:var(--ink);cursor:pointer;touch-action:manipulation;user-select:none}
 .kp button:active{background:#DCE9FA}
+.banner.att{background:#E8F7EE;border:1px solid #9BD8B4;color:#116B3B;display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700}
+.banner.att button{border:0;background:#18A058;color:#fff;font-weight:800;border-radius:8px;padding:7px 10px;cursor:pointer;font-size:13px;white-space:nowrap}
+.attsum{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:14px;font-weight:800;color:var(--navy)}
+.attsum small{color:var(--muted);font-weight:600}
+.agrp{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px}
+.agh{font-size:13px;font-weight:900;color:var(--navy);margin-bottom:8px}
+.agh small{color:var(--muted);font-weight:600;margin-left:4px}
+.achips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ach{text-align:center;padding:12px 4px;border-radius:12px;font-size:16px;font-weight:800;border:2px dashed #CBD6E4;background:#F1F4F9;color:#A5B2C4;cursor:pointer;user-select:none;transition:all .25s}
+.ach.on{background:#fff;color:var(--navy);border:2px solid var(--mid);box-shadow:0 0 0 3px rgba(125,211,252,.55),0 4px 14px rgba(59,130,246,.35);cursor:default}
+.ach.on:before{content:"✔ ";color:var(--green)}
+.ach.mine{border-color:var(--gold);box-shadow:0 0 0 3px rgba(245,183,49,.45),0 4px 14px rgba(245,183,49,.4);cursor:pointer}
+.attme{background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-bottom:10px;font-size:14px}
 .codein{width:100%;font-size:22px;text-align:center;border:1px solid var(--line);border-radius:10px;padding:10px;margin:6px 0}
 </style>
 </head>
@@ -129,6 +142,7 @@ main{padding-top:14px}
     <button class="tab on" data-t="rank">순위</button>
     <button class="tab" data-t="games">경기</button>
     <button class="tab" data-t="feed">변동 기록</button>
+    <button class="tab" data-t="att">출석</button>
   </div>
 </div></header>
 <main class="wrap">
@@ -136,6 +150,7 @@ main{padding-top:14px}
   <section id="t-rank"></section>
   <section id="t-games" class="hidden"></section>
   <section id="t-feed" class="hidden"></section>
+  <section id="t-att" class="hidden"></section>
   <div class="foot">21점 · 11점 코트체인지 · 듀스 없음 · 승 2점 / 패 1점<br>순위: 승점 → 다승 → 다득점 → 득실차 · 상위 4명 KBB79 셔틀콕 1타</div>
 </main>
 <div class="modal hidden" id="modal"><div class="sheet" id="sheet"></div></div>
@@ -168,6 +183,9 @@ GROUPS.forEach((g, gi) => g.forEach(n => PLAYERS.push({ name: n, group: gi+1, or
 
 // ---------- storage adapter
 let scores = {};            // id -> {a,b,t}
+let claims = {};            // name -> {d,t}
+const DEV = localStorage.getItem("l14_dev") || (() => { const v = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem("l14_dev", v); return v; })();
+const CLAIM_PATH = "league14/claims";
 const listeners = [];
 const notify = () => listeners.forEach(f => f());
 let store;
@@ -176,6 +194,8 @@ if (DEMO) {
   const fake = (i) => { const aw = Math.random()<.5, l = rnd(6,19); return aw ? {a:TARGET,b:l,t:Date.now()+i} : {a:l,b:TARGET,t:Date.now()+i}; };
   const pre = Math.min(+params.get("n") || 0, GAMES.length);
   for (let i = 0; i < pre; i++) scores[GAMES[i].id] = fake(i);
+  const nc = Math.min(+params.get("claims") || 0, 22);
+  PLAYERS.slice().sort(() => Math.random() - .5).slice(0, nc).forEach(p => claims[p.name] = { d: "other-" + p.name, t: Date.now() });
   let idx = pre;
   if (params.get("play") && idx < GAMES.length) {
     const iv = setInterval(() => { if (idx >= GAMES.length) return clearInterval(iv); scores[GAMES[idx].id] = fake(idx); idx++; notify(); }, 1800);
@@ -184,21 +204,32 @@ if (DEMO) {
     connect(cb){ cb(true); setTimeout(notify, 0); },
     save: async (id, v) => { scores[id] = { ...v, t: Date.now() }; notify(); },
     remove: async (id) => { delete scores[id]; notify(); },
-    reset: async () => { scores = {}; notify(); }
+    reset: async () => { scores = {}; notify(); },
+    claim: async (name) => { if (claims[name]) return false; claims[name] = { d: DEV, t: Date.now() }; notify(); return true; },
+    release: async (name, admin) => { const c = claims[name]; if (!c) return true; if (!admin && c.d !== DEV) return false; delete claims[name]; notify(); return true; },
+    resetClaims: async () => { claims = {}; notify(); }
   };
 } else {
   const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js");
-  const { getDatabase, ref, set, onValue, remove } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js");
+  const { getDatabase, ref, set, onValue, remove, runTransaction } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js");
   const db = getDatabase(initializeApp(FB, "league14"));
   store = {
     connect(cb){
       onValue(ref(db, ".info/connected"), s => cb(!!s.val()));
+      onValue(ref(db, CLAIM_PATH), s => { claims = s.val() || {}; notify(); }, () => {});
       onValue(ref(db, DB_PATH), s => { scores = s.val() || {}; showError(null); notify(); },
         err => showError("데이터를 불러오지 못했습니다 (" + (err.code || err.message) + "). Firebase 보안 규칙을 확인하세요."));
     },
     save: (id, v) => set(ref(db, `${DB_PATH}/${id}`), { a: v.a, b: v.b, t: Date.now() }),
     remove: (id) => remove(ref(db, `${DB_PATH}/${id}`)),
-    reset: () => remove(ref(db, DB_PATH))
+    reset: () => remove(ref(db, DB_PATH)),
+    claim: async (name) => { const r = await runTransaction(ref(db, `${CLAIM_PATH}/${name}`), cur => cur ? undefined : { d: DEV, t: Date.now() }); return r.committed; },
+    release: async (name, admin) => {
+      if (admin) { await remove(ref(db, `${CLAIM_PATH}/${name}`)); return true; }
+      const r = await runTransaction(ref(db, `${CLAIM_PATH}/${name}`), cur => (cur && cur.d === DEV) ? null : undefined);
+      return r.committed;
+    },
+    resetClaims: () => remove(ref(db, CLAIM_PATH))
   };
 }
 
@@ -232,7 +263,7 @@ const meSel = $("#me");
 PLAYERS.forEach(p => meSel.insertAdjacentHTML("beforeend", `<option>${p.name}</option>`));
 meSel.value = me;
 meSel.onchange = () => { me = meSel.value; localStorage.setItem("l14_me", me); render(); };
-document.querySelectorAll(".tab").forEach(b => b.onclick = () => { tab = b.dataset.t; document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === b)); ["rank","games","feed"].forEach(t => $("#t-" + t).classList.toggle("hidden", t !== tab)); window.scrollTo(0, 0); if (tab === "games") { const c = document.querySelector(".round.cur"); if (c) setTimeout(() => c.scrollIntoView(), 30); } });
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => { tab = b.dataset.t; document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === b)); ["rank","games","feed","att"].forEach(t => $("#t-" + t).classList.toggle("hidden", t !== tab)); window.scrollTo(0, 0); if (tab === "games") { const c = document.querySelector(".round.cur"); if (c) setTimeout(() => c.scrollIntoView(), 30); } });
 function showError(m){ $("#banners").querySelectorAll(".err").forEach(e => e.remove()); if (m) $("#banners").insertAdjacentHTML("afterbegin", `<div class="banner err">${esc(m)}</div>`); }
 store.connect(ok => { $("#live").classList.toggle("on", ok); $("#livetxt").textContent = ok ? "LIVE" : "오프라인"; });
 listeners.push(render);
@@ -341,16 +372,68 @@ function render() {
   let cur = 0;
   for (let r = 1; r <= ROUNDS; r++) if (GAMES.filter(g => g.round === r).some(g => !valid(scores[g.id]))) { cur = r; break; }
   $("#curtxt").textContent = cur ? `현재 ${cur}경기` : "전 경기 종료";
-  $("#banners").querySelectorAll(".fin,.demo").forEach(e => e.remove());
+  $("#banners").querySelectorAll(".fin,.demo,.att").forEach(e => e.remove());
+  syncMe();
+  const myName = myClaimName(), nClaimed = Object.keys(claims).length;
+  if (!myName && sessionStorage.getItem("l14_skipatt") !== "1") { $("#banners").insertAdjacentHTML("afterbegin", `<div class="banner att"><span>👋 출석 체크를 해 주세요 (${nClaimed}/${PLAYERS.length}명)</span><span><button id="goatt">출석하러 가기</button> <button id="skipatt" style="background:#8AA">보기만</button></span></div>`); $("#goatt").onclick = () => document.querySelector('.tab[data-t="att"]').click(); $("#skipatt").onclick = () => { sessionStorage.setItem("l14_skipatt", "1"); render(); }; }
   if (DEMO) $("#banners").insertAdjacentHTML("afterbegin", `<div class="banner demo">데모 모드: 가짜 점수로 화면을 미리 보는 중입니다. 실제 데이터와 무관합니다.</div>`);
   if (doneN === GAMES.length) $("#banners").insertAdjacentHTML("afterbegin", `<div class="banner fin">🏆 최종 순위 확정 · TOP4: ${list.slice(0, TOP_N).map(p => `${p.rank}위 ${p.name}`).join(" / ")}</div>`);
   $("#t-rank").innerHTML = renderRank(list, prevMap, doneN);
   $("#t-games").innerHTML = renderGames(scores);
   $("#t-feed").innerHTML = renderFeed(scores);
+  $("#t-att").innerHTML = renderAtt();
+  document.querySelectorAll(".ach").forEach(el => el.onclick = () => onChipClick(el.dataset.n));
+  const ra = $("#resetatt"); if (ra) ra.onclick = () => openAttSheet(`<h3>⚠ 출석 현황 초기화</h3><p style="margin:0 0 12px;font-size:14px;line-height:1.6">모든 사람의 출석 체크가 풀리고 다시 선택해야 합니다.</p><div class="ba"><button class="btn s" id="x1">취소</button><button class="btn d" id="x2" style="flex:1">출석 초기화</button></div>`, { x2: async () => { await store.resetClaims(); closeModal(); } });
   $("#lockbtn").textContent = unlocked ? "🔓" : "🔒";
   const mine = $("#mine"); if (mine) mine.onclick = () => { if (!me) return meSel.focus(); onlyMine = !onlyMine; render(); };
   document.querySelectorAll(".game.edit").forEach(el => el.onclick = () => openEditor(el.dataset.id));
   const rb = $("#resetbtn"); if (rb) rb.onclick = openReset;
+}
+
+// ---------- attendance
+function myClaimName() { const e = Object.entries(claims).find(([, v]) => v && v.d === DEV); return e ? e[0] : ""; }
+function syncMe() {
+  const mc = myClaimName();
+  if (mc) { me = mc; localStorage.setItem("l14_me", mc); meSel.value = mc; meSel.disabled = true; }
+  else { meSel.disabled = false; }
+}
+function renderAtt() {
+  const mc = myClaimName(), total = PLAYERS.length, n = Object.keys(claims).filter(k => PLAYERS.some(p => p.name === k)).length;
+  let h = `<div class="attsum"><span>출석 ${n} / ${total}명</span><small>${n === total ? "🎉 전원 출석 완료" : "이름을 눌러 출석하세요"}</small></div>`;
+  h += mc ? `<div class="attme">✅ 내 이름: <b>${mc}</b> · 잘못 선택했다면 내 이름을 눌러 해제 후 다시 고르세요.</div>` : `<div class="attme">👇 본인 이름을 누르고 <b>확인</b>을 누르면 출석됩니다.</div>`;
+  GROUPS.forEach((g, gi) => {
+    const c = g.filter(x => claims[x]).length;
+    h += `<div class="agrp"><div class="agh">${gi + 1}조<small>${c}/${g.length}</small></div><div class="achips">` +
+      g.map(x => `<div class="ach ${claims[x] ? "on" : ""} ${x === mc ? "mine" : ""}" data-n="${x}">${x}</div>`).join("") + `</div></div>`;
+  });
+  if (unlocked) h += `<div style="text-align:center;margin:14px 0"><button class="btn d" id="resetatt" style="flex:none;width:100%;max-width:320px">⚠ 출석 현황 초기화 (운영진)</button></div>`;
+  return h;
+}
+function openAttSheet(html, handlers) {
+  sheet.innerHTML = html; modal.classList.remove("hidden");
+  modal.onclick = (e) => { if (e.target === modal) closeModal(); };
+  const x1 = $("#x1"); if (x1) x1.onclick = closeModal;
+  Object.entries(handlers).forEach(([id, fn]) => { const el = $("#" + id); if (el) el.onclick = async () => { el.disabled = true; try { await fn(); } catch (e) { const m = $("#xm"); if (m) m.textContent = "실패: " + (e.code || e.message); el.disabled = false; } }; });
+}
+function onChipClick(name) {
+  const mc = myClaimName(), taken = claims[name];
+  if (!taken && !mc) {
+    return openAttSheet(`<h3>출석 확인</h3><p style="margin:0 0 12px;font-size:16px;line-height:1.6"><b>${name}</b> 님으로 출석할까요?</p><div class="msg" id="xm"></div><div class="ba"><button class="btn s" id="x1">취소</button><button class="btn p" id="x2">확인</button></div>`,
+      { x2: async () => { const ok = await store.claim(name); if (ok) { closeModal(); } else { $("#xm").textContent = "방금 다른 사람이 먼저 선택한 이름입니다."; $("#x2").disabled = true; } } });
+  }
+  if (!taken && mc) {
+    return openAttSheet(`<h3>이미 출석했어요</h3><p style="margin:0 0 12px;font-size:15px;line-height:1.6">현재 <b>${mc}</b> 님으로 출석되어 있습니다.<br>다른 이름을 고르려면 먼저 해제하세요.</p><div class="msg" id="xm"></div><div class="ba"><button class="btn s" id="x1">닫기</button><button class="btn d" id="x2" style="flex:1">${mc} 해제하기</button></div>`,
+      { x2: async () => { await store.release(mc, false); closeModal(); } });
+  }
+  if (name === mc) {
+    return openAttSheet(`<h3>출석 해제</h3><p style="margin:0 0 12px;font-size:15px;line-height:1.6"><b>${name}</b> 출석을 해제하고 이름을 다시 고를까요?</p><div class="msg" id="xm"></div><div class="ba"><button class="btn s" id="x1">취소</button><button class="btn d" id="x2" style="flex:1">해제하고 다시 고르기</button></div>`,
+      { x2: async () => { await store.release(name, false); closeModal(); } });
+  }
+  if (unlocked) {
+    return openAttSheet(`<h3>운영진 해제</h3><p style="margin:0 0 12px;font-size:15px;line-height:1.6">다른 사람이 선택한 <b>${name}</b> 출석을 해제할까요?</p><div class="msg" id="xm"></div><div class="ba"><button class="btn s" id="x1">취소</button><button class="btn d" id="x2" style="flex:1">해제</button></div>`,
+      { x2: async () => { await store.release(name, true); closeModal(); } });
+  }
+  openAttSheet(`<h3>이미 선택된 이름입니다</h3><p style="margin:0 0 12px;font-size:15px;line-height:1.6"><b>${name}</b> 님 이름은 이미 다른 기기에서 출석 처리되었습니다.<br>본인 이름이라면 누군가 잘못 누른 것이니 운영진에게 말해 주세요.</p><div class="ba"><button class="btn s" id="x1">닫기</button></div>`, {});
 }
 
 // ---------- editing
