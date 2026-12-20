@@ -175,6 +175,19 @@ main{padding-top:14px}
 .callstrip.go{background:#16A34A;color:#fff;animation:blink 1.2s infinite}
 .callstrip.cwait{background:#FFF1B8;color:#7A5600}
 .gc{border-width:2px}
+.blindwrap{position:relative;min-height:420px;border-radius:14px;overflow:hidden}
+.skel{filter:blur(6px);opacity:.65;pointer-events:none}
+.skr{display:grid;grid-template-columns:34px 1fr 52px;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 10px;margin-bottom:6px}
+.skr i{height:20px;background:#C9D6E8;border-radius:6px}.skr b{height:16px;background:#B7C6DC;border-radius:6px}.skr u{height:22px;background:#C9D6E8;border-radius:6px}
+.blindmsg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(234,243,253,.55);padding:20px}
+.blindmsg .bt{font-size:32px;font-weight:900;color:#C2410C;animation:blink 1.1s infinite;letter-spacing:-1px}
+.blindmsg .bs{margin-top:10px;font-size:15px;font-weight:700;color:var(--navy);line-height:1.7}
+.blindctl{background:#fff;border:2px dashed #F4A27A;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:13px}
+.blindctl .bon{color:#C2410C;font-weight:800}
+.blindctl .seg{display:flex;gap:6px;margin:8px 0 4px}
+.blindctl .seg button{flex:1;padding:7px 0;border:1px solid var(--mid);background:#fff;color:var(--mid);border-radius:8px;font-weight:800;font-size:13px;cursor:pointer}
+.blindctl .seg button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.blindctl small{color:var(--muted)}
 </style>
 </head>
 <body>
@@ -235,8 +248,8 @@ const PLAYERS = [];
 GROUPS.forEach((g, gi) => g.forEach(n => PLAYERS.push({ name: n, group: gi+1, order: PLAYERS.length })));
 
 // ---------- storage adapter
-let prize = null, claimsReady = false, routed = false;
-const PRIZE_PATH = "league14/prize", PRIZE_DEFAULT = "상위 4명에게 KBB79 셔틀콕 1타씩";
+let blindMode = null, prize = null, claimsReady = false, routed = false;
+const BLIND_PATH = "league14/blind", BLIND_AT = 9, PRIZE_PATH = "league14/prize", PRIZE_DEFAULT = "상위 4명에게 KBB79 셔틀콕 1타씩";
 let scores = {};            // id -> {a,b,t}
 let claims = {};            // name -> {d,t}
 const DEV = localStorage.getItem("l14_dev") || (() => { const v = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem("l14_dev", v); return v; })();
@@ -259,6 +272,7 @@ if (DEMO) {
   store = {
     connect(cb){ cb(true); setTimeout(notify, 0); },
     setPrize: async (t) => { prize = t || null; notify(); },
+    setBlind: async (m) => { blindMode = m || null; notify(); },
     save: async (id, v) => { scores[id] = { ...v, t: Date.now() }; notify(); },
     remove: async (id) => { delete scores[id]; notify(); },
     reset: async () => { scores = {}; notify(); },
@@ -274,6 +288,7 @@ if (DEMO) {
     connect(cb){
       onValue(ref(db, ".info/connected"), s => cb(!!s.val()));
       onValue(ref(db, CLAIM_PATH), s => { claims = s.val() || {}; claimsReady = true; notify(); }, () => { claimsReady = true; notify(); });
+      onValue(ref(db, BLIND_PATH), s => { blindMode = s.val(); notify(); }, () => {});
       onValue(ref(db, PRIZE_PATH), s => { prize = s.val(); notify(); }, () => {});
       setTimeout(() => { if (!claimsReady) { claimsReady = true; notify(); } }, 4000);
       onValue(ref(db, DB_PATH), s => { scores = s.val() || {}; showError(null); notify(); },
@@ -282,6 +297,7 @@ if (DEMO) {
     save: (id, v) => set(ref(db, `${DB_PATH}/${id}`), { a: v.a, b: v.b, t: Date.now() }),
     remove: (id) => remove(ref(db, `${DB_PATH}/${id}`)),
     reset: () => remove(ref(db, DB_PATH)),
+    setBlind: (m) => m ? set(ref(db, BLIND_PATH), m) : remove(ref(db, BLIND_PATH)),
     setPrize: (t) => t ? set(ref(db, PRIZE_PATH), t) : remove(ref(db, PRIZE_PATH)),
     claim: async (name) => { const r = await runTransaction(ref(db, `${CLAIM_PATH}/${name}`), cur => cur ? undefined : { d: DEV, t: Date.now() }); return r.committed; },
     release: async (name, admin) => {
@@ -337,6 +353,17 @@ function mv(cur, prev) {
   return `<span class="mv same">-</span>`;
 }
 
+const blindActive = (doneN) => { const rem = GAMES.length - doneN; return blindMode === "on" || (blindMode !== "off" && rem > 0 && rem <= BLIND_AT); };
+function blindCtl(act) {
+  if (!unlocked) return "";
+  const b = (m, t) => `<button data-blind="${m}" class="${(blindMode || "auto") === m ? "on" : ""}">${t}</button>`;
+  return `<div class="blindctl"><b>👁 블라인드 설정</b> <span class="${act ? "bon" : ""}">${act ? "지금 회원 화면: 가림 (종료 임박)" : "지금 회원 화면: 공개"}</span><div class="seg">${b("auto", "자동")}${b("on", "강제 가림")}${b("off", "강제 공개")}</div><small>자동: 남은 경기가 ${BLIND_AT}개 이하일 때 순위·기록을 가립니다. 운영진 모드에서는 항상 보입니다.</small></div>`;
+}
+function blindView(doneN) {
+  const rem = GAMES.length - doneN;
+  const rows = Array.from({ length: 8 }, (_, i) => `<div class="skr"><i></i><b></b><u></u></div>`).join("");
+  return `<div class="blindwrap"><div class="skel">${rows}</div><div class="blindmsg"><div class="bt">⏳ 종료 임박</div><div class="bs">${rem > 0 ? `남은 경기 ${rem}경기<br>순위와 기록은 지금 비공개예요.<br>마지막 경기가 끝나면 공개됩니다!` : "최종 결과는 운영진이 곧 공개합니다!"}</div></div></div>`;
+}
 function prizeBox() { return `<div class="prize"><b>🏆 시상</b>${unlocked ? `<button class="ebtn" id="prizeedit">✏ 수정</button>` : ""}<div>${esc(prize == null ? PRIZE_DEFAULT : prize).replace(/\n/g, "<br>")}</div></div>`; }
 function openPrize() {
   sheet.innerHTML = `<h3>🏆 시상 내용 수정</h3><textarea id="pt" rows="5" style="width:100%;font:inherit;font-size:15px;border:1px solid var(--line);border-radius:10px;padding:10px">${esc(prize == null ? PRIZE_DEFAULT : prize)}</textarea><div class="msg" id="pm"></div><div class="ba"><button class="btn s" id="pc">취소</button><button class="btn d" id="pd" style="flex:.8">기본값</button><button class="btn p" id="ps">저장</button></div>`;
@@ -387,16 +414,17 @@ function buildGames() {
     const g = GAMES.find(x => x.id === el.dataset.id);
     if (canEnter(g)) openEditor(g.id); else toast(me ? "내 경기만 점수를 입력할 수 있어요 (운영진은 모든 경기 가능)" : "출석 체크로 내 이름을 먼저 정해 주세요");
   };
-  $("#t-rank").onclick = (e) => { if (e.target.closest("#prizeedit")) openPrize(); };
-  $("#t-feed").onclick = (e) => { const b = e.target.closest(".ebtn"); if (b) openEditor(b.dataset.id); };
+  const blindClick = (e) => { const b = e.target.closest("[data-blind]"); if (b) { const m = b.dataset.blind; Promise.resolve(store.setBlind(m === "auto" ? null : m)).catch(err => toast("저장 실패: " + (err.code || err.message))); return true; } };
+  $("#t-rank").onclick = (e) => { if (blindClick(e)) return; if (e.target.closest("#prizeedit")) openPrize(); };
+  $("#t-feed").onclick = (e) => { if (blindClick(e)) return; const b = e.target.closest(".ebtn"); if (b) openEditor(b.dataset.id); };
 }
 function placeBand() {
   const cs = $(".courts"), band = $("#liveband"); if (!cs || !band || !cs.offsetHeight) return;
-  const base = cs.getBoundingClientRect(), fs = COURTS.map(c => $("#cl" + c + " .gc:not(.leaving)")).filter(Boolean);
+  const fs = COURTS.map(c => $("#cl" + c + " .gc:not(.leaving)")).filter(Boolean);
   if (!fs.length) return band.classList.add("off");
-  const rs = fs.map(f => f.getBoundingClientRect());
-  const top = Math.min(...rs.map(r => r.top)) - base.top - 4, bot = Math.max(...rs.map(r => r.bottom)) - base.top + 2;
-  band.style.top = top + "px"; band.style.height = (bot - top) + "px"; band.classList.remove("off");
+  const base = cs.getBoundingClientRect().top, lt = $("#cl" + COURTS[0]).getBoundingClientRect().top - base;
+  const h = Math.max(...fs.map(f => f.offsetHeight));
+  band.style.top = (lt - 4) + "px"; band.style.height = (h + 6) + "px"; band.classList.remove("off");
 }
 const bandSoon = () => [30, 400, 800].forEach(t => setTimeout(placeBand, t));
 window.addEventListener("resize", placeBand);
@@ -491,10 +519,11 @@ function render() {
   if (!myName && sessionStorage.getItem("l14_skipatt") !== "1") { $("#banners").insertAdjacentHTML("afterbegin", `<div class="banner att"><span>👋 출석 체크를 해 주세요 (${nClaimed}/${PLAYERS.length}명)</span><span><button id="goatt">출석하러 가기</button> <button id="skipatt" style="background:#8AA">보기만</button></span></div>`); $("#goatt").onclick = () => document.querySelector('.tab[data-t="att"]').click(); $("#skipatt").onclick = () => { sessionStorage.setItem("l14_skipatt", "1"); render(); }; }
   if (unlocked) $("#banners").insertAdjacentHTML("afterbegin", `<div class="banner adm">🔓 운영진 모드 ON — 모든 경기 점수 입력·수정, 시상 수정이 가능해요. (오른쪽 위 🔓 ON을 누르면 다시 잠겨요)</div>`);
   if (DEMO) $("#banners").insertAdjacentHTML("afterbegin", `<div class="banner demo">데모 모드: 가짜 점수로 화면을 미리 보는 중입니다. 실제 데이터와 무관합니다.</div>`);
-  if (doneN === GAMES.length) $("#banners").insertAdjacentHTML("afterbegin", `<div class="banner fin">🏆 최종 순위 확정 · TOP4: ${list.slice(0, TOP_N).map(p => `${p.rank}위 ${p.name}`).join(" / ")}</div>`);
-  $("#t-rank").innerHTML = renderRank(list, prevMap, doneN);
+  if (doneN === GAMES.length && !blindActive(doneN)) $("#banners").insertAdjacentHTML("afterbegin", `<div class="banner fin">🏆 최종 순위 확정 · TOP4: ${list.slice(0, TOP_N).map(p => `${p.rank}위 ${p.name}`).join(" / ")}</div>`);
+  const bAct = blindActive(doneN), blind = bAct && !unlocked;
+  $("#t-rank").innerHTML = blind ? prizeBox() + blindView(doneN) : blindCtl(bAct) + renderRank(list, prevMap, doneN);
   updateGames(scores);
-  $("#t-feed").innerHTML = renderFeed(scores);
+  $("#t-feed").innerHTML = blind ? blindView(doneN) : blindCtl(bAct) + renderFeed(scores);
   $("#t-att").innerHTML = renderAtt();
   document.querySelectorAll(".ach").forEach(el => el.onclick = () => onChipClick(el.dataset.n));
   const ra = $("#resetatt"); if (ra) ra.onclick = () => openAttSheet(`<h3>⚠ 출석 현황 초기화</h3><p style="margin:0 0 12px;font-size:14px;line-height:1.6">모든 사람의 출석 체크가 풀리고 다시 선택해야 합니다.</p><div class="ba"><button class="btn s" id="x1">취소</button><button class="btn d" id="x2" style="flex:1">출석 초기화</button></div>`, { x2: async () => { await store.resetClaims(); closeModal(); } });
