@@ -128,7 +128,9 @@ main{padding-top:14px}
 .gc{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 4px;margin-bottom:6px;text-align:center;overflow:hidden;max-height:220px;transition:max-height .55s ease,opacity .4s ease,transform .5s ease,margin .55s ease,padding .55s ease,border-width .55s ease}
 .gc.can{cursor:pointer}
 .gc.mine{background:#E7F8EE;border:2px solid #16A34A;box-shadow:0 0 0 3px rgba(22,163,74,.2)}
-.gc.live,.gc.live.mine{border:3px solid #E5484D;box-shadow:0 0 0 3px rgba(229,72,77,.22),0 4px 14px rgba(229,72,77,.3)}
+.courts{position:relative}
+#liveband{position:absolute;left:-4px;right:-4px;border:3px solid #E5484D;border-radius:14px;background:rgba(229,72,77,.07);box-shadow:0 0 0 3px rgba(229,72,77,.18),0 4px 16px rgba(229,72,77,.25);pointer-events:none;z-index:3;transition:top .45s ease,height .45s ease,opacity .3s}
+#liveband.off{opacity:0}
 .gc.leaving{max-height:0!important;opacity:0;transform:translateY(-34px);margin-bottom:0;padding-top:0;padding-bottom:0;border-width:0;pointer-events:none}
 .gc.enter{animation:enter .5s}
 @keyframes enter{from{opacity:0;transform:translateY(16px)}}
@@ -292,7 +294,7 @@ const meSel = $("#me");
 PLAYERS.forEach(p => meSel.insertAdjacentHTML("beforeend", `<option>${p.name}</option>`));
 meSel.value = me;
 meSel.onchange = () => { me = meSel.value; localStorage.setItem("l14_me", me); render(); };
-document.querySelectorAll(".tab").forEach(b => b.onclick = () => { tab = b.dataset.t; document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === b)); ["rank","games","feed","att"].forEach(t => $("#t-" + t).classList.toggle("hidden", t !== tab)); window.scrollTo(0, 0); });
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => { tab = b.dataset.t; document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === b)); ["rank","games","feed","att"].forEach(t => $("#t-" + t).classList.toggle("hidden", t !== tab)); window.scrollTo(0, 0); bandSoon(); });
 function showError(m){ $("#banners").querySelectorAll(".err").forEach(e => e.remove()); if (m) $("#banners").insertAdjacentHTML("afterbegin", `<div class="banner err">${esc(m)}</div>`); }
 store.connect(ok => { $("#live").classList.toggle("on", ok); $("#livetxt").textContent = ok ? "LIVE" : "오프라인"; });
 listeners.push(render);
@@ -339,7 +341,7 @@ const COURTS = [4, 5, 6];
 let seen = false;
 function toast(m) { let t = $("#toast"); if (!t) { document.body.insertAdjacentHTML("beforeend", `<div class="toast" id="toast"></div>`); t = $("#toast"); } t.textContent = m; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2200); }
 function buildGames() {
-  $("#t-games").innerHTML = `<div id="nextme"></div><div class="courts">${COURTS.map(c => `<div class="ccol"><div class="chd">코트 ${c}</div><div class="clist" id="cl${c}"></div><div class="cempty hidden" id="ce${c}">✔ 모든 경기 종료</div></div>`).join("")}</div><div id="gadmin"></div>`;
+  $("#t-games").innerHTML = `<div id="nextme"></div><div class="courts"><div id="liveband" class="off"></div>${COURTS.map(c => `<div class="ccol"><div class="chd">코트 ${c}</div><div class="clist" id="cl${c}"></div><div class="cempty hidden" id="ce${c}">✔ 모든 경기 종료</div></div>`).join("")}</div><div id="gadmin"></div>`;
   $("#t-games").onclick = (e) => {
     if (e.target.id === "resetbtn") return openReset();
     const el = e.target.closest(".gc"); if (!el || el.classList.contains("leaving")) return;
@@ -348,6 +350,16 @@ function buildGames() {
   };
   $("#t-feed").onclick = (e) => { const b = e.target.closest(".ebtn"); if (b) openEditor(b.dataset.id); };
 }
+function placeBand() {
+  const cs = $(".courts"), band = $("#liveband"); if (!cs || !band || !cs.offsetHeight) return;
+  const base = cs.getBoundingClientRect(), fs = COURTS.map(c => $("#cl" + c + " .gc:not(.leaving)")).filter(Boolean);
+  if (!fs.length) return band.classList.add("off");
+  const rs = fs.map(f => f.getBoundingClientRect());
+  const top = Math.min(...rs.map(r => r.top)) - base.top - 4, bot = Math.max(...rs.map(r => r.bottom)) - base.top + 2;
+  band.style.top = top + "px"; band.style.height = (bot - top) + "px"; band.classList.remove("off");
+}
+const bandSoon = () => [30, 400, 800].forEach(t => setTimeout(placeBand, t));
+window.addEventListener("resize", placeBand);
 function leave(el) { el.style.maxHeight = el.offsetHeight + "px"; void el.offsetHeight; el.classList.add("leaving"); setTimeout(() => el.remove(), 700); }
 function updateGames(sc) {
   const pos = {};
@@ -373,7 +385,7 @@ function updateGames(sc) {
     });
     $("#ce" + c).classList.toggle("hidden", pend.length > 0);
   });
-  seen = true;
+  seen = true; bandSoon();
   let nx = "";
   if (!me) nx = `<div class="nextme">👋 <b>출석</b> 탭에서 내 이름을 고르면 내 경기가 <b style="color:#16A34A">초록색</b>으로 표시돼요.</div>`;
   else {
