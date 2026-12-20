@@ -183,7 +183,8 @@ if (DEMO) {
   store = {
     connect(cb){ cb(true); setTimeout(notify, 0); },
     save: async (id, v) => { scores[id] = { ...v, t: Date.now() }; notify(); },
-    remove: async (id) => { delete scores[id]; notify(); }
+    remove: async (id) => { delete scores[id]; notify(); },
+    reset: async () => { scores = {}; notify(); }
   };
 } else {
   const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js");
@@ -196,7 +197,8 @@ if (DEMO) {
         err => showError("데이터를 불러오지 못했습니다 (" + (err.code || err.message) + "). Firebase 보안 규칙을 확인하세요."));
     },
     save: (id, v) => set(ref(db, `${DB_PATH}/${id}`), { a: v.a, b: v.b, t: Date.now() }),
-    remove: (id) => remove(ref(db, `${DB_PATH}/${id}`))
+    remove: (id) => remove(ref(db, `${DB_PATH}/${id}`)),
+    reset: () => remove(ref(db, DB_PATH))
   };
 }
 
@@ -294,6 +296,7 @@ function renderGames(sc) {
     });
     h += `</div>`;
   }
+  if (unlocked) h += `<div style="margin:20px 0 6px;text-align:center"><button class="btn d" id="resetbtn" style="flex:none;width:100%;max-width:320px">⚠ 전체 점수 초기화</button></div>`;
   return h;
 }
 
@@ -347,6 +350,7 @@ function render() {
   $("#lockbtn").textContent = unlocked ? "🔓" : "🔒";
   const mine = $("#mine"); if (mine) mine.onclick = () => { if (!me) return meSel.focus(); onlyMine = !onlyMine; render(); };
   document.querySelectorAll(".game.edit").forEach(el => el.onclick = () => openEditor(el.dataset.id));
+  const rb = $("#resetbtn"); if (rb) rb.onclick = openReset;
 }
 
 // ---------- editing
@@ -370,6 +374,18 @@ $("#lockbtn").onclick = () => {
   $("#cc").onclick = close;
   modal.onclick = (e) => { if (e.target === modal) close(); };
 };
+function openReset() {
+  const n = doneIds(scores).length;
+  if (!n) { sheet.innerHTML = `<h3>초기화할 점수가 없습니다</h3><div class="ba"><button class="btn s" id="rx">닫기</button></div>`; modal.classList.remove("hidden"); $("#rx").onclick = closeModal; return; }
+  sheet.innerHTML = `<h3>⚠ 전체 점수 초기화</h3><p style="margin:0 0 12px;font-size:14px;line-height:1.6">입력된 <b>${n}경기</b>의 점수가 모두 삭제되고 순위가 0으로 돌아갑니다.<br><b style="color:var(--red)">되돌릴 수 없습니다.</b> 모든 접속자 화면에서 동시에 사라집니다.</p><div class="ba"><button class="btn s" id="rc">취소</button><button class="btn d" id="rn" style="flex:1">다음</button></div>`;
+  modal.classList.remove("hidden");
+  $("#rc").onclick = closeModal;
+  $("#rn").onclick = () => {
+    sheet.innerHTML = `<h3>정말 삭제할까요?</h3><p style="margin:0 0 12px;font-size:14px;line-height:1.6">마지막 확인입니다. <b>${n}경기</b>의 점수를 삭제합니다.</p><div class="msg" id="rm"></div><div class="ba"><button class="btn s" id="rc2">취소</button><button class="btn d" id="rg" style="flex:1">전체 삭제</button></div>`;
+    $("#rc2").onclick = closeModal;
+    $("#rg").onclick = async () => { try { await store.reset(); closeModal(); } catch (e) { $("#rm").textContent = "초기화 실패: " + (e.code || e.message); } };
+  };
+}
 function openEditor(id) {
   const g = GAMES.find(x => x.id === id), s = scores[id];
   sheet.innerHTML = `<h3>${g.round}경기 · 코트 ${g.court} 점수 입력</h3>
