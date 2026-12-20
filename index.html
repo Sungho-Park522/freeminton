@@ -189,6 +189,13 @@ main{padding-top:14px}
 .blindctl .seg button{flex:1;padding:7px 0;border:1px solid var(--mid);background:#fff;color:var(--mid);border-radius:8px;font-weight:800;font-size:13px;cursor:pointer}
 .blindctl .seg button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 .blindctl small{color:var(--muted)}
+.sponsor{margin-top:8px;background:rgba(255,255,255,.14);border-radius:8px;padding:5px 10px;font-size:12px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:26px}
+.sponsor b{color:#FFE08A}
+.sponsor.sw{animation:spin .5s}
+@keyframes spin{from{opacity:0;transform:translateY(8px)}}
+.spcard{background:#FFF6DD;border:1px solid #F3D789;border-radius:12px;padding:12px 14px;margin-top:12px;font-size:14px;line-height:1.9;color:#6B4A00}
+.spcard h4{margin:0 0 4px;font-size:15px;color:#B07A00}
+.spcard li{list-style:none}.spcard ul{margin:0;padding:0}
 </style>
 </head>
 <body>
@@ -205,6 +212,7 @@ main{padding-top:14px}
     <div class="bar"><i id="barfill"></i></div>
     <div class="proginfo"><span id="progtxt"></span><span id="curtxt"></span></div>
   </div>
+  <div id="sponsor" class="sponsor"></div>
   <div class="tabs">
     <button class="tab" data-t="rank">순위</button>
     <button class="tab on" data-t="games">경기<span id="tabbadge" class="tbadge"></span></button>
@@ -237,6 +245,7 @@ const FB = {
     "measurementId": "G-SE2PTKXVDJ"
 };
 const DB_PATH = "league14/games";
+const SPONSORS = [["건", "현금 10만원"], ["학재", "현금 10만원"], ["찬호", "라켓 두 자루"], ["동화", "배민쿠폰 3만원권"], ["소희", "현금 3만원"], ["성호", "kbb79 2타"], ["재경", "쿨타올 25개"]];
 const TOTAL_PER_PLAYER = 6, WIN_PTS = 2, LOSE_PTS = 1, TARGET = 21, TOP_N = 4;
 const params = new URLSearchParams(location.search);
 const DEMO = params.has("demo");
@@ -360,7 +369,16 @@ function blindCtl(act) {
   const b = (m, t) => `<button data-blind="${m}" class="${(m === "on") === act ? "on" : ""}">${t}</button>`;
   return `<div class="blindctl"><b>👁 블라인드</b> <span class="${act ? "bon" : ""}">${act ? "지금 회원 화면: 가려짐 (종료 임박)" : "지금 회원 화면: 공개 중"}</span><div class="seg">${b("on", "🙈 가리기")}${b("off", "👁 공개하기")}</div><small>운영진 모드에서는 가려져 있어도 순위·기록이 항상 보입니다.</small></div>`;
 }
-function blindView(doneN) {
+const sponsorList = () => `<ul>${SPONSORS.map(([n, v]) => `<li>🎁 <b>${n}</b> 님 · ${v}</li>`).join("")}</ul>`;
+const sponsorCard = () => `<div class="spcard"><h4>🙏 오늘의 찬조, 감사합니다</h4>${sponsorList()}</div>`;
+let spIdx = 0;
+function tickSponsor(first) { const el = $("#sponsor"); if (!el) return; const [n, v] = SPONSORS[spIdx++ % SPONSORS.length]; el.innerHTML = `🎁 찬조 감사합니다 · <b>${n}</b> 님 ${v}`; if (!first) { el.classList.remove("sw"); void el.offsetWidth; el.classList.add("sw"); } }
+function openThanks() {
+  openAttSheet(`<h3>🙏 오늘의 찬조, 감사합니다</h3><div style="font-size:15px;line-height:1.9;color:#6B4A00" id="thx">${sponsorList()}</div><div class="ba"><button class="btn p" id="x1">확인 (자동으로 닫혀요)</button></div>`, {});
+  setTimeout(() => { if ($("#thx")) closeModal(); }, 5000);
+}
+function blindView(doneN) { return blindView0(doneN) + sponsorCard(); }
+function blindView0(doneN) {
   const rows = Array.from({ length: 8 }, (_, i) => `<div class="skr"><i></i><b></b><u></u></div>`).join("");
   return `<div class="blindwrap"><div class="skel">${rows}</div><div class="blindmsg"><div class="bt">⏳ 종료 임박</div><div class="bs">순위와 기록은 지금 비공개예요.<br>운영진이 공개하면 확인할 수 있어요!</div></div></div>`;
 }
@@ -557,7 +575,7 @@ function onChipClick(name) {
   const mc = myClaimName(), taken = claims[name];
   if (!taken && !mc) {
     return openAttSheet(`<h3>출석 확인</h3><p style="margin:0 0 12px;font-size:16px;line-height:1.6"><b>${name}</b> 님으로 출석할까요?</p><div class="msg" id="xm"></div><div class="ba"><button class="btn s" id="x1">취소</button><button class="btn p" id="x2">확인</button></div>`,
-      { x2: async () => { const ok = await store.claim(name); if (ok) { closeModal(); } else { $("#xm").textContent = "방금 다른 사람이 먼저 선택한 이름입니다."; $("#x2").disabled = true; } } });
+      { x2: async () => { const ok = await store.claim(name); if (ok) { closeModal(); setTimeout(openThanks, 250); } else { $("#xm").textContent = "방금 다른 사람이 먼저 선택한 이름입니다."; $("#x2").disabled = true; } } });
   }
   if (!taken && mc) {
     return openAttSheet(`<h3>이미 출석했어요</h3><p style="margin:0 0 12px;font-size:15px;line-height:1.6">현재 <b>${mc}</b> 님으로 출석되어 있습니다.<br>다른 이름을 고르려면 먼저 해제하세요.</p><div class="msg" id="xm"></div><div class="ba"><button class="btn s" id="x1">닫기</button><button class="btn d" id="x2" style="flex:1">${mc} 해제하기</button></div>`,
@@ -629,6 +647,7 @@ function openEditor(id) {
   if (s) $("#ed").onclick = async () => { if (confirm("이 경기 점수를 삭제할까요?")) { try { await store.remove(id); closeModal(); } catch (e) { $("#em").textContent = "삭제 실패: " + (e.code || e.message); } } };
 }
 buildGames();
+tickSponsor(true); setInterval(tickSponsor, 5000);
 render();
 </script>
 </body>
